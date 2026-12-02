@@ -1,0 +1,82 @@
+# ==============================================================================
+# 1. Private User Data, Credentials, Sessions & Local Databases (NEVER COMMIT)
+# ==============================================================================
+Anima-Training/pixiv-downloader/auth/
+Anima-Training/source/
+Anima-Training/curated_qaq_v2/
+Anima-Training/curated_style/
+Anima-Training/curated_style_manifest.json
+Anima-Training/selection.json
+Anima-Training/dataset/
+Anima-Training/my_dataset/
+Anima-Training/comparison/
+Anima-Training/runs/
+Anima-Training/output/
+Anima-Training/scratch/
+Anima-Training/logs/
+
+Anima-Training/training-ui/jobs/
+Anima-Training/training-ui/backups/
+Anima-Training/training-ui/pending/
+Anima-Training/training-ui/config.json
+Anima-Training/training-ui/image-reviews.json
+Anima-Training/training-ui/server-info.json
+Anima-Training/training-ui/*-test-data/
+Anima-Training/training-ui/test-data/
+Anima-Training/training-ui/version-before-*/
+
+Anima-Training/prompt-library/data/
+Anima-Training/prompt-library/backups/
+Anima-Training/prompt-library/runtime/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.db
+
+# Local workspace / personal test folders & saved HTML archives
+.vscode/
+Anima-Training/.vscode/
+nice output/
+test/
+快速训练测试/
+生图 AI 配置部署.html
+生图 AI 配置部署_files/
+
+# ==============================================================================
+# 2. Large Portable Runtimes, Caches & Model Weights (Download Separately)
+# ==============================================================================
+Anima-Training/python/
+Anima-Training/cache/
+Anima-Training/caption-models/
+ComfyUI-Local/ComfyUI_windows_portable/
+ComfyUI-Local/Anima-files/
+ComfyUI-Local/downloads/
+ComfyUI-Local/logs/
+
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.gguf
+*.onnx
+*.npz
+*.7z
+*.zip
+
+# ==============================================================================
+# 3. Runtime Logs, PID Files, Backups & Python Bytecode
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.log
+*.tmp
+*.bak
+*.installing
+*.copying
+Anima-Console/logs/
+Anima-Console/server-info.json
+Anima-Training/pixiv-downloader/backups/
+Anima-Training/pixiv-downloader/pending-updates/
+
