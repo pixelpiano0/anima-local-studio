@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "profiles": {
+    "turbo": {
+      "label": "快速生图体验包（ComfyUI + Anima-Turbo v1.2 + 文本编码器/VAE/放大）",
+      "requires_training_python": false,
+      "assets": [
+        "comfyui-portable",
+        "anima-turbo-v1.2",
+        "qwen-3-06b-base",
+        "qwen-image-vae",
+        "realesrgan-anime-6b"
+      ]
+    },
+    "base": {
+      "label": "标准生图完整包（含 Anima-Base v1.0 + Anima-Turbo v1.2）",
+      "requires_training_python": false,
+      "assets": [
+        "comfyui-portable",
+        "anima-base-v1.0",
+        "anima-turbo-v1.2",
+        "qwen-3-06b-base",
+        "qwen-image-vae",
+        "realesrgan-anime-6b"
+      ]
+    },
+    "train": {
+      "label": "生图 + LoRA 炼丹与 WD14 打标包（不含 6.6GB Qwen 9B 视觉模型）",
+      "requires_training_python": true,
+      "assets": [
+        "comfyui-portable",
+        "anima-base-v1.0",
+        "anima-turbo-v1.2",
+        "qwen-3-06b-base",
+        "qwen-image-vae",
+        "realesrgan-anime-6b",
+        "wd-tagger-onnx",
+        "wd-tagger-csv"
+      ]
+    },
+    "full": {
+      "label": "全功能工作站主力包（推荐：含生图 + 训练 + Qwen3.5-9B 双盲视觉复核/词库翻译）",
+      "requires_training_python": true,
+      "assets": [
+        "comfyui-portable",
+        "anima-base-v1.0",
+        "anima-turbo-v1.2",
+        "qwen-3-06b-base",
+        "qwen-image-vae",
+        "realesrgan-anime-6b",
+        "wd-tagger-onnx",
+        "wd-tagger-csv",
+        "llama-cpp-bin",
+        "llama-cpp-cudart",
+        "qwen3.5-9b-model",
+        "qwen3.5-9b-mmproj"
+      ]
+    },
+    "full-plus-8b": {
+      "label": "全功能包 + Qwen3-VL-8B 备选视觉模型",
+      "requires_training_python": true,
+      "assets": [
+        "comfyui-portable",
+        "anima-base-v1.0",
+        "anima-turbo-v1.2",
+        "qwen-3-06b-base",
+        "qwen-image-vae",
+        "realesrgan-anime-6b",
+        "wd-tagger-onnx",
+        "wd-tagger-csv",
+        "llama-cpp-bin",
+        "llama-cpp-cudart",
+        "qwen3.5-9b-model",
+        "qwen3.5-9b-mmproj",
+        "qwen3-vl-8b-model",
+        "qwen3-vl-8b-mmproj"
+      ]
+    }
+  },
+  "assets": [
+    {
+      "id": "comfyui-portable",
+      "name": "ComfyUI Windows Portable (NVIDIA)",
+      "category": "ComfyUI 运行时",
+      "kind": "archive_7z",
+      "url": "https://github.com/comfyanonymous/ComfyUI/releases/latest/download/ComfyUI_windows_portable_nvidia.7z",
+      "archive_cache": ".runtime/downloads/ComfyUI_windows_portable_nvidia.7z",
+      "extract_to": "ComfyUI-Local",
+      "ready_check": "ComfyUI-Local/ComfyUI_windows_portable/ComfyUI/main.py",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "id": "anima-base-v1.0",
+      "name": "Anima Base v1.0（训练底模 & 标准生图）",
+      "category": "Anima 底模组件",
+      "kind": "file",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-base-v1.0.safetensors",
+      "target": "ComfyUI-Local/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/anima-base-v1.0.safetensors",
+      "bytes": 4182218328,
+      "sha256": "bd43b7cffe1ed1153d9c41e7beb2f18cb1273eafbaa3af3edd6a173dc90a006e"
+    },
+    {
+      "id": "anima-turbo-v1.2",
+      "name": "Anima Turbo v1.2（8~12 步快速生图新版底模）",
+      "category": "Anima 底模组件",
+      "kind": "file",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-turbo-v1.2.safetensors",
+      "target": "ComfyUI-Local/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/anima-turbo-v1.2.safetensors",
+      "bytes": 4182230656,
+      "sha256": "61399914175858db09b03f329a93193277a8e682077695b5ee006c12fb22be21"
+    },
+    {
+      "id": "anima-turbo-v1.1",
+      "name": "Anima Turbo v1.1（旧版快速底模，可选）",
+      "category": "Anima 底模组件",
+      "kind": "file",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-turbo-v1.1.safetensors",
+      "target": "ComfyUI-Local/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/anima-turbo-v1.1.safetensors",
+      "bytes": 4182230656,
+      "sha256": "fba11953276b57edf59d1dc4f1857ac05aa079c56f982b4d7c20298d57d3f7eb"
+    },
+    {
+      "id": "qwen-3-06b-base",
+      "name": "Qwen3-0.6B-Base（Anima 专用 1024 维文本编码器）",
+      "category": "Anima 底模组件",
+      "kind": "file",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/text_encoders/qwen_3_06b_base.safetensors",
+      "target": "ComfyUI-Local/ComfyUI_windows_portable/ComfyUI/models/text_encoders/qwen_3_06b_base.safetensors",
+      "bytes": 1192135096,
+      "sha256": "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba"
+    },
+    {
+      "id": "qwen-image-vae",
+      "name": "Qwen-Image VAE（Anima 专用 VAE）",
+      "category": "Anima 底模组件",
+      "kind": "file",
+      "url": "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/vae/qwen_image_vae.safetensors",
+      "target": "ComfyUI-Local/ComfyUI_windows_portable/ComfyUI/models/vae/qwen_image_vae.safetensors",
+      "bytes": 253806246,
+      "sha256": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
+    },
+    {
+      "id": "realesrgan-anime-6b",
+      "name": "RealESRGAN_x4plus_anime_6B（动漫高清放大模型）",
+      "category": "Anima 底模组件",
+      "kind": "file",
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
+      "target": "ComfyUI-Local/ComfyUI_windows_portable/ComfyUI/models/upscale_models/RealESRGAN_x4plus_anime_6B.pth",
+      "bytes": 17938799,
+      "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"
+    },
+    {
+      "id": "wd-tagger-onnx",
+      "name": "WD-ViT-Tagger-v3 ONNX 模型",
+      "category": "WD14 自动打标",
+      "kind": "file",
+      "url": "https://huggingface.co/SmilingWolf/wd-vit-tagger-v3/resolve/main/model.onnx",
+      "target": "Anima-Training/cache/wd-vit-tagger-v3/model.onnx",
+      "bytes": 378536310,
+      "sha256": "35f23693620b668f4d53fd3c62bf65e40af739bc52c7eb0fbc49258b58d065b6"
+    },
+    {
+      "id": "wd-tagger-csv",
+      "name": "WD-ViT-Tagger-v3 词表 (selected_tags.csv)",
+      "category": "WD14 自动打标",
+      "kind": "file",
+      "url": "https://huggingface.co/SmilingWolf/wd-vit-tagger-v3/resolve/main/selected_tags.csv",
+      "target": "Anima-Training/cache/wd-vit-tagger-v3/selected_tags.csv",
+      "bytes": 308468,
+      "sha256": "298633d94d0031d2081c0893f29c82eab7f0df00b08483ba8f29d1e979441217"
+    },
+    {
+      "id": "llama-cpp-bin",
+      "name": "llama.cpp b12359 Windows CUDA 12.4 服务程序",
+      "category": "视觉复核与词库翻译运行时",
+      "kind": "archive_zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12359/llama-b12359-bin-win-cuda-12.4-x64.zip",
+      "archive_cache": ".runtime/downloads/llama-b12359-bin-win-cuda-12.4-x64.zip",
+      "extract_to": "Anima-Training/caption-models/runtime/llama-b12359-cuda12.4",
+      "ready_check": "Anima-Training/caption-models/runtime/llama-b12359-cuda12.4/llama-server.exe",
+      "bytes": 318976332,
+      "sha256": "e9c0abf442e8339c06728366c1ad2c711332f9939c0c00603fb75d85fd44c914"
+    },
+    {
+      "id": "llama-cpp-cudart",
+      "name": "llama.cpp CUDA 12.4 动态运行库 (cuBLAS/cudart)",
+      "category": "视觉复核与词库翻译运行时",
+      "kind": "archive_zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12359/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "archive_cache": ".runtime/downloads/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "extract_to": "Anima-Training/caption-models/runtime/llama-b12359-cuda12.4",
+      "ready_check": "Anima-Training/caption-models/runtime/llama-b12359-cuda12.4/cublas64_12.dll",
+      "bytes": 391443627,
+      "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"
+    },
+    {
+      "id": "qwen3.5-9b-model",
+      "name": "Qwen3.5-9B Q4_K_M 主力视觉/翻译模型",
+      "category": "本地视觉与翻译模型",
+      "kind": "file",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+      "target": "Anima-Training/caption-models/qwen3.5-9b/Qwen3.5-9B-Q4_K_M.gguf",
+      "bytes": 5680522464,
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+    },
+    {
+      "id": "qwen3.5-9b-mmproj",
+      "name": "Qwen3.5-9B 视觉投影头 (mmproj-F16)",
+      "category": "本地视觉与翻译模型",
+      "kind": "file",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf",
+      "target": "Anima-Training/caption-models/qwen3.5-9b/mmproj-F16.gguf",
+      "bytes": 918166080,
+      "sha256": "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"
+    },
+    {
+      "id": "qwen3-vl-8b-model",
+      "name": "Qwen3-VL-8B-Instruct Q4_K_M（备选视觉模型，可选）",
+      "category": "本地视觉与翻译模型",
+      "kind": "file",
+      "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+      "target": "Anima-Training/caption-models/qwen3-vl-8b/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+      "bytes": 5027784800,
+      "sha256": "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2"
+    },
+    {
+      "id": "qwen3-vl-8b-mmproj",
+      "name": "Qwen3-VL-8B 视觉投影头 (mmproj-F16，可选)",
+      "category": "本地视觉与翻译模型",
+      "kind": "file",
+      "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+      "target": "Anima-Training/caption-models/qwen3-vl-8b/mmproj-Qwen3VL-8B-Instruct-F16.gguf",
+      "bytes": 1159029824,
+      "sha256": "ca524100ebf825c9a870db1c580d03879e0da0ab2541697e2458e64891cf9d38"
+    }
+  ]
+}

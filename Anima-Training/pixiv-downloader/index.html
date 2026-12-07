@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="api-token" content="__API_TOKEN__">
+  <title>Pixiv 素材下载 · Anima</title>
+  <style>
+    :root{color-scheme:dark;--bg:#11151c;--panel:#1a202b;--line:#303949;--text:#f0f3fa;--muted:#a1adbf;--accent:#8cb5ff;--green:#8cdbb7;--bad:#ffaaaa;--radius:15px}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}button,input,select{font:inherit}button,a,input,select{outline-offset:4px}button{cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:10px 17px;background:#252e3d;color:var(--text);font-weight:600}button:hover:enabled{background:#303e54}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--accent);border-color:var(--accent);color:#101a2c}button.primary:hover:enabled{background:#accaff}button.cancel{color:#ffc2bc}input,select{width:100%;border:1px solid #414e62;border-radius:9px;background:#111720;color:var(--text);padding:11px 12px}input:focus,select:focus{border-color:var(--accent)}input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);margin:0;flex:none}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:.02em;line-height:1.4}h2{font-size:18px}small,.muted{color:var(--muted)}.shell{max-width:1220px;margin:0 auto;padding:38px 30px 28px}.top{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:27px}.brand{display:flex;align-items:center;gap:15px}.mark{height:46px;width:46px;border:1px solid #4f6c95;border-radius:13px;display:grid;place-items:center;background:#23324b;color:#b8d2ff;font-size:22px;font-weight:700}.eyebrow{font-size:12px;color:var(--accent);letter-spacing:.15em;margin-bottom:4px}.service{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;color:var(--muted)}.dot{width:7px;height:7px;border-radius:50%;background:#7c8799}.service.ok .dot{background:var(--green)}.service.offline .dot{background:var(--bad)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}.stack{display:grid;gap:20px;align-content:start}.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px}.section-title{display:flex;align-items:center;gap:10px;margin-bottom:18px}.step{display:inline-grid;place-items:center;width:26px;height:26px;background:#2a3c58;border:1px solid #45628b;border-radius:8px;font-size:13px;color:#c7dcff}.field-label{display:block;font-size:13px;color:#c4ccdb;margin-bottom:7px}.url-row{display:flex;align-items:center;gap:10px}.url-row input{min-width:0}.url-row button{white-space:nowrap}.help{font-size:12px;color:var(--muted);margin-top:8px}.artist{margin-top:16px;padding:14px 16px;border-radius:10px;background:#111924;border:1px solid #34445b}.artist-name{font-size:19px;font-weight:650;overflow-wrap:anywhere}.artist-meta{font-size:13px;color:var(--muted);margin-top:3px}.artist a{font-size:12px}.settings{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:21px}.checks{display:flex;flex-wrap:wrap;gap:13px 24px;margin-top:17px}.check{display:flex;align-items:center;gap:9px;font-size:13px;color:#c7d1e1;cursor:pointer}.actions{display:flex;align-items:center;gap:10px;margin-top:23px;flex-wrap:wrap}.actions-note{font-size:12px;color:var(--muted)}.notice{border-radius:9px;margin-top:16px;padding:11px 14px;font-size:13px;background:#21364c;border:1px solid #3c6088;overflow-wrap:anywhere}.notice.error{background:#3b242b;border-color:#7d414e;color:#ffd3d3}.notice.success{background:#20392f;border-color:#3e6b58;color:#c8f0df}.status-top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:17px}.badge{font-size:12px;padding:3px 10px;border-radius:20px;color:#bac4d4;background:#2b3443;white-space:nowrap}.badge.running{color:#c4dcff;background:#263f61}.badge.completed{color:#bcebd4;background:#234435}.badge.failed{color:#ffc0c0;background:#4b2b34}.progress{width:100%;height:7px;border-radius:8px;background:#101620;overflow:hidden;margin-bottom:17px}.progress-bar{height:100%;width:0;background:var(--accent);transition:width .25s}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.stat{background:#141b25;border:1px solid #2a3545;padding:11px 13px;border-radius:10px}.stat strong{display:block;font-size:25px;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums}.stat span{font-size:12px;color:var(--muted)}.status-message{font-size:14px;overflow-wrap:anywhere}.current{margin-top:4px;font-size:12px;color:var(--muted);min-height:20px;overflow-wrap:anywhere}.path-box{padding:13px;border:1px solid #354152;border-radius:9px;background:#101720;margin-top:11px;font:12px/1.8 Consolas,"Microsoft YaHei",monospace;overflow-wrap:anywhere;user-select:all}.folder-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.folder-actions button{padding:7px 11px;font-size:12px}.log-head{display:flex;justify-content:space-between;align-items:center;margin-top:20px;margin-bottom:8px;font-size:12px;color:var(--muted)}.log{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:13px;background:#0f151e;border:1px solid #2c3647;border-radius:9px;height:165px;overflow:auto;font:12px/1.8 Consolas,"Microsoft YaHei",monospace;color:#b4c4d9}.side h2{font-size:16px;margin-bottom:10px}.side p{font-size:13px;color:var(--muted)}.side .path-box{margin:12px 0 0}.side ol{margin:14px 0 0;padding-left:20px;color:#c7d2e2;font-size:13px}.side li{margin-bottom:11px;padding-left:3px}.side li small{display:block;margin-top:2px;font-size:12px}.training-link{display:block;text-align:center;padding:10px 13px;margin-top:19px;border:1px solid #4a648a;border-radius:9px;background:#26374f;font-size:13px}.side details{font-size:12px;color:var(--muted);margin-top:18px;border-top:1px solid var(--line);padding-top:15px}.side summary{cursor:pointer;color:#c2cbd8}.side details p{font-size:12px;margin-top:9px}.footer{color:#738299;font-size:12px;margin-top:22px;text-align:center}.hidden{display:none!important}
+    .checks{display:grid;gap:14px}.check{align-items:flex-start}.check input{margin-top:3px}.check strong{display:block;font-size:13px;font-weight:600}.check small{display:block;font-size:12px;margin-top:2px;font-weight:400}
+    .auth-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.auth-heading h2{font-size:18px}.auth-status{font-size:15px;overflow-wrap:anywhere}.auth-explanation{color:var(--muted);font-size:13px;margin-top:8px}.auth-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}.auth-actions button{padding:8px 13px;font-size:13px}.auth-verified{color:var(--muted);font-size:12px;margin-top:9px}
+    .preview-dialog{width:min(710px,calc(100vw - 30px));max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid #4a5c76;border-radius:16px;padding:24px;box-shadow:0 25px 90px #0009}.preview-dialog::backdrop{background:#030810b8}.preview-head{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:15px}.preview-head button{padding:6px 11px;font-size:13px}.preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:17px}.preview-grid .stat strong{font-size:23px}.preview-size{margin-top:17px;border:1px solid #3b577b;background:#18283d;padding:16px;border-radius:11px}.preview-size strong{display:block;font-size:23px;margin-top:4px;overflow-wrap:anywhere}.preview-size p{font-size:13px;color:#bdcce1;margin-top:7px}.preview-notes{margin-top:12px;font-size:13px;color:var(--muted)}.preview-conflicts{margin-top:12px;background:#452932;border:1px solid #88515d;color:#ffd0d0;border-radius:9px;padding:10px 13px;font-size:13px}.preview-message{font-size:13px;overflow-wrap:anywhere}.preview-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.preview-dialog .progress{margin:12px 0}.preview-stop-note{margin-top:10px;font-size:12px;color:var(--muted)}@media(max-width:520px){.preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.preview-dialog{padding:18px}.preview-size strong{font-size:20px}}
+    @media(max-width:1000px){.layout{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.side .card{height:100%}}@media(max-width:640px){.shell{padding:22px 15px}.top{align-items:flex-start}.brand{gap:11px}.mark{width:38px;height:38px;font-size:19px}h1{font-size:23px}.service{font-size:0}.service .dot{width:9px;height:9px;margin-top:8px}.card{padding:18px}.side{grid-template-columns:1fr}.url-row{align-items:stretch;flex-direction:column}.url-row button{align-self:flex-start}.stats{grid-template-columns:repeat(2,1fr)}.settings{gap:12px}.actions-note{width:100%}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div class="brand"><div class="mark" aria-hidden="true">P</div><div><div class="eyebrow">ANIMA · TRAINING MATERIALS</div><h1>Pixiv 素材下载</h1></div></div>
+    <div id="service" class="service" role="status"><span class="dot"></span><span id="serviceText">正在连接本地服务</span></div>
+  </header>
+  <div class="layout">
+    <div class="stack">
+      <section class="card" aria-labelledby="authTitle">
+        <div class="auth-heading"><h2 id="authTitle">Pixiv 账号授权</h2><span id="authBadge" class="badge">未连接</span></div>
+        <p id="authStatusText" class="auth-status" role="status">尚未连接账号，正在读取授权状态…</p>
+        <p class="auth-explanation">请在专用的 Pixiv 官方窗口自行登录，完成后回到这里点击“完成登录并连接”。会话仅保存在本机，可随时退出本工具授权。</p>
+        <div class="auth-actions"><button type="button" id="authLoginButton">登录 Pixiv</button><button type="button" id="authConnectButton" class="primary hidden">完成登录并连接</button><button type="button" id="authCheckButton" disabled>检查授权</button><button type="button" id="authLogoutButton" disabled>退出授权</button></div>
+        <p id="authVerified" class="auth-verified hidden"></p>
+        <p class="help">未登录时以访客身份读取；可读取范围由 Pixiv 账号权限决定，R18 下载开关仍需单独设置。</p>
+        <div id="authNotice" class="notice hidden" role="status" aria-live="polite"></div>
+      </section>
+      <section class="card" aria-labelledby="sourceTitle">
+        <div class="section-title"><span class="step">1</span><h2 id="sourceTitle">选择艺术家</h2></div>
+        <form id="downloadForm">
+          <label class="field-label" for="artistUrl">Pixiv 艺术家主页或用户 ID</label>
+          <div class="url-row"><input id="artistUrl" type="text" value="" placeholder="粘贴艺术家主页链接，或输入用户 ID" autocomplete="off" spellcheck="false" required><button type="button" id="inspectButton">读取作者资料</button></div>
+          <p class="help">自动建立作者名称文件夹，保存当前可读取作品的图片。</p>
+          <div id="artistCard" class="artist hidden" aria-live="polite"><div id="artistName" class="artist-name"></div><div id="artistMeta" class="artist-meta"></div><a id="artistLink" href="https://www.pixiv.net/" target="_blank" rel="noreferrer">查看 Pixiv 主页 ↗</a></div>
+          <div class="settings">
+            <div><label class="field-label" for="limit">本次最多处理作品数</label><input id="limit" type="number" min="0" max="10000" step="1" value="0" required><p class="help">0 表示全部作品</p></div>
+            <div><label class="field-label" for="order">选取顺序</label><select id="order"><option value="newest">从新到旧</option><option value="oldest">从旧到新</option><option value="random">随机选取</option></select><p class="help">随机选取可分散作品日期</p></div>
+          </div>
+          <div class="checks">
+            <label class="check"><input id="downloadSmall" type="checkbox" aria-describedby="downloadSmallHelp"><span><strong>下载小尺寸预览图（省流量）</strong><small id="downloadSmallHelp">勾选：直接下载 Pixiv 提供的小尺寸图片；取消勾选：下载原图。预览图细节较少，适合先筛图，正式训练可改用原图。</small></span></label>
+            <label class="check"><input id="allPages" type="checkbox" checked aria-describedby="allPagesHelp"><span><strong>下载多图作品的全部图片</strong><small id="allPagesHelp">取消勾选：每件作品只下载第一张。</small></span></label>
+            <label class="check"><input id="includeAi" type="checkbox" checked aria-describedby="includeAiHelp"><span><strong>允许下载 AI 生成的作品</strong><small id="includeAiHelp">取消勾选：跳过 Pixiv 标记为 AI 生成的作品。</small></span></label>
+            <label class="check"><input id="includeR18" type="checkbox" aria-describedby="r18Help"><span><strong>允许下载 R18 成人作品</strong><small id="r18Help">包含 R18G；默认关闭，取消勾选时跳过这些作品。</small></span></label>
+          </div>
+          <p class="help">筛选只影响本次下载，已下载图片会保留。</p>
+          <div class="actions"><button type="button" id="previewButton">预览下载量</button><button type="button" id="viewPreviewButton" class="hidden">查看预览</button><button class="primary" type="submit" id="startButton">开始下载原图</button><button class="cancel" type="button" id="cancelButton" disabled>停止下载</button><span class="actions-note">再次运行会跳过已完整下载的图片</span></div>
+        </form>
+        <div id="notice" class="notice hidden" role="status" aria-live="polite"></div>
+      </section>
+      <section class="card" aria-labelledby="progressTitle">
+        <div class="status-top"><div class="section-title" style="margin:0"><span class="step">2</span><h2 id="progressTitle">下载进度</h2></div><span id="stateBadge" class="badge">等待开始</span></div>
+        <div class="progress" role="progressbar" aria-label="作品处理进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack"><div id="progressBar" class="progress-bar"></div></div>
+        <p id="statusMessage" class="status-message">输入作者主页后，即可下载到本地素材目录。</p><p id="current" class="current"></p>
+        <div class="stats"><div class="stat"><strong id="processedCount">0 / 0</strong><span id="processedLabel">已处理 / 作品</span></div><div class="stat"><strong id="downloadedCount">0</strong><span id="downloadedLabel">下载图片</span></div><div class="stat"><strong id="skippedCount">0</strong><span id="skippedLabel">跳过图片</span></div><div class="stat"><strong id="failedCount">0</strong><span>失败</span></div></div>
+        <p class="help">一件作品可包含多张图片，因此作品数与图片数可能不同。</p>
+        <p id="skippedWorks" class="help hidden"></p>
+        <div id="folderPanel" class="hidden"><div class="field-label" style="margin-top:17px">素材文件夹</div><div id="folderPath" class="path-box"></div><div class="folder-actions"><button type="button" id="openFolderButton">打开文件夹</button><button type="button" id="copyFolderButton">复制路径</button></div></div>
+        <div class="log-head"><span>运行日志</span><span>刷新页面可恢复当前进度</span></div><pre id="logs" class="log" aria-label="下载日志">等待任务开始…</pre>
+      </section>
+    </div>
+    <aside class="side stack">
+      <section class="card"><h2>按艺术家与批次整理素材</h2><p id="saveModeText">每批下载自动归入作者文件夹下的“下载时间-数量”批次目录；小尺寸预览图带有“-预览图”后缀。</p><div id="saveModePath" class="path-box">Anima-Training\source\&lt;作者名称&gt;\&lt;下载时间&gt;-&lt;数量&gt;张</div><p class="help" id="filenameFormat">图片名称：爬取日期_小时-发布日期-作者__网页词条__pixiv_作品ID_p页码。两个双下划线之间就是文件名中的网页词条。</p><details><summary>保存的内容</summary><p>爬取时间使用每张图片下载完成的北京时间，精确到小时。词条采用 Pixiv 网页原始标签；过长时会缩短文件名，完整词条仍保存在记录中。</p><p>来源：作者、作品链接、发布日期、精确下载时间与完整 Pixiv 标签保存在各自的 <code>_metadata</code> 子目录。</p><p>原图与小尺寸图片分开保存，互不覆盖。重复下载会按作品与页码跨批次验证已有记录，整理到子文件夹的图片也可识别。</p><p>当前无法读取的作品和动画会记入日志。停止后，可再次运行继续补齐。</p></details></section>
+      <section class="card"><h2>下载后进入训练</h2><ol><li>在训练界面选择这个作者文件夹。<small>可先复制左侧素材路径。</small></li><li>运行自动描述与 AI 逐张复核。<small>Pixiv 标签仅作为来源信息保留。</small></li><li>检查并修改每张图的描述。<small>确认素材后，选择新训练或续训。</small></li></ol><a class="training-link" href="http://127.0.0.1:8189/" target="_blank" rel="noreferrer">打开 Anima 训练界面 ↗</a><p class="help" style="margin-top:9px">如果打不开，请先双击项目根目录中的“启动总控台”或“启动训练界面”。</p></section>
+    </aside>
+  </div>
+  <footer class="footer">本地管理素材 · 原图与来源分开保存 · 下载不启动训练</footer>
+</main>
+<dialog id="previewDialog" class="preview-dialog" aria-labelledby="previewTitle">
+  <div class="preview-head"><h2 id="previewTitle">下载量预览</h2><button type="button" id="closePreviewButton" aria-label="关闭预览窗">关闭</button></div>
+  <p id="previewArtist" class="muted"></p>
+  <p id="previewImageSize" class="help">图片规格：原图</p>
+  <div class="progress" role="progressbar" aria-label="预览扫描进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="previewProgressTrack"><div id="previewProgressBar" class="progress-bar"></div></div>
+  <p id="previewMessage" class="preview-message">正在检查作品和原图大小…</p>
+  <div class="preview-grid">
+    <div class="stat"><strong id="previewProcessed">0 / 0</strong><span>已检查 / 作品</span></div>
+    <div class="stat"><strong id="previewMatched">0</strong><span>符合筛选的作品</span></div>
+    <div class="stat"><strong id="previewImages">0</strong><span>图片总数</span></div>
+    <div class="stat"><strong id="previewExisting">0</strong><span>本地已有，可跳过</span></div>
+    <div class="stat"><strong id="previewNewImages">0</strong><span>本次新增图片</span></div>
+    <div class="stat"><strong id="previewFailed">0</strong><span>检查失败</span></div>
+  </div>
+  <div class="preview-size"><span class="field-label">预计新增磁盘占用</span><strong id="previewNewBytes">正在读取…</strong><p id="previewTotalBytes">已知图片总大小：正在读取…</p></div>
+  <p id="previewPartial" class="preview-notes">预览只读取作品信息和文件大小，不保存图片。</p>
+  <p id="previewConflicts" class="preview-conflicts hidden"></p>
+  <div class="preview-actions"><button type="button" id="startFromPreviewButton" class="primary" disabled>按此预览开始下载</button><button type="button" id="stopPreviewButton" class="cancel" disabled>停止预览</button></div>
+  <p id="previewActionHint" class="help">预览完成后，可按相同的作品选择开始下载。</p>
+  <p class="preview-stop-note">关闭此窗口不会停止扫描；可在主界面点击“查看预览”返回。</p>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const token = document.querySelector('meta[name="api-token"]').content;
+let actionPending = false;
+let latestJob = null;
+let lastJobId = '';
+let hasConnected = false;
+let pollTimer = null;
+let artistPreviewOwnedByInput = false;
+let previewJob = null;
+let closedPreviewJobId = '';
+let authStatus = null;
+let authActionPending = false;
+let authIdentity = null;
+let authNoticeIsError = false;
+let sourceRootPath = 'Anima-Training\\source';
+const invalidPreviewIds = new Set();
+const knownArtistCounts = new Map();
+function showNotice(message, kind = '') {
+  $('notice').textContent = message;
+  $('notice').className = 'notice' + (kind ? ' ' + kind : '');
+}
+function clearNotice() { $('notice').className = 'notice hidden'; $('notice').textContent = ''; }
+function running(job = latestJob) { return !!job && ['running', 'queued', 'cancelling'].includes(job.state); }
+function imageSizeLabel(value) { return value === 'small' ? '小尺寸预览图（省流量）' : '原图'; }
+function updateImageSizeUi() {
+  const small = $('downloadSmall').checked;
+  $('startButton').textContent = small ? '开始下载预览图' : '开始下载原图';
+  $('saveModeText').textContent = small ? '小尺寸图片保存在作者下的“下载时间-数量-预览图”批次子文件夹，可先筛选再决定是否下载原图。' : '每批原图保存在作者下的“下载时间-数量”批次子文件夹，也可直接选整个作者文件夹进入训练。';
+  $('saveModePath').textContent = sourceRootPath + '\\<作者名称>\\<下载时间>-<数量>张' + (small ? '-预览图' : '');
+}
+function renderAuth(data) {
+  const valid = data && typeof data.authenticated === 'boolean';
+  const nextIdentity = valid ? (data.authenticated ? 'account:' + String(data.account?.id || 'unknown') : 'guest') : 'unknown';
+  if (authIdentity !== null && nextIdentity !== authIdentity) {
+    knownArtistCounts.clear();
+    artistPreviewOwnedByInput = true;
+    $('artistCard').classList.add('hidden');
+    if (previewJob) invalidPreviewIds.add(previewJob.id);
+    authNoticeIsError = false;
+  }
+  authIdentity = nextIdentity;
+  authStatus = valid ? data : null;
+  const connected = !!authStatus?.authenticated;
+  const pending = !!authStatus?.login_pending;
+  const expired = !!authStatus?.expired;
+  $('authBadge').textContent = connected ? '已连接' : pending ? '等待登录' : expired ? '授权已失效' : '未连接';
+  $('authBadge').className = 'badge' + (connected ? ' completed' : pending ? ' running' : expired ? ' failed' : '');
+  const account = authStatus?.account;
+  $('authStatusText').textContent = !valid ? '尚未连接账号，无法确认授权状态。' : connected ? '当前账号：' + (account?.name || 'Pixiv 用户') + (account?.id ? ' · ID ' + account.id : '') : pending ? '请在专用的 Pixiv 官方窗口完成登录，再回到这里连接。' : expired ? '授权已失效，请重新登录；也可退出授权后使用访客模式。' : '当前未连接账号，使用访客身份读取作品。';
+  $('authConnectButton').classList.toggle('hidden', !pending);
+  $('authVerified').classList.toggle('hidden', !authStatus?.verified_at);
+  $('authVerified').textContent = authStatus?.verified_at ? '上次检查：' + String(authStatus.verified_at) : '';
+  if (!authActionPending && !authNoticeIsError && authStatus?.message) showAuthNotice(String(authStatus.message));
+  updateButtons();
+}
+function showAuthNotice(message, kind = '') {
+  authNoticeIsError = kind === 'error';
+  $('authNotice').textContent = message;
+  $('authNotice').className = 'notice' + (kind ? ' ' + kind : '');
+}
+function updateButtons() {
+  const busy = running();
+  $('startButton').disabled = busy || actionPending;
+  $('downloadSmall').disabled = busy || actionPending || authActionPending;
+  updateImageSizeUi();
+  $('previewButton').disabled = busy || actionPending;
+  $('viewPreviewButton').classList.toggle('hidden', !previewJob);
+  $('viewPreviewButton').disabled = !previewJob || actionPending || (busy && latestJob?.kind !== 'preview');
+  $('inspectButton').disabled = busy || actionPending;
+  $('cancelButton').disabled = !busy || actionPending || latestJob.state === 'cancelling';
+  $('cancelButton').textContent = latestJob?.kind === 'preview' ? '停止预览' : '停止下载';
+  $('openFolderButton').disabled = !latestJob?.folder || latestJob.kind === 'preview' || actionPending;
+  const activePreview = previewJob && latestJob?.id === previewJob.id;
+  $('stopPreviewButton').disabled = !activePreview || !running(previewJob) || actionPending || previewJob.state === 'cancelling';
+  const canStart = activePreview && !invalidPreviewIds.has(previewJob.id) && previewJob.state === 'completed' && previewJob.preview?.complete === true && !number(previewJob.failed) && !number(previewJob.preview?.conflicts);
+  $('startFromPreviewButton').disabled = !canStart || busy || actionPending;
+  if (previewJob && !activePreview) $('previewActionHint').textContent = '这是上次预览的结果。如需再次按预览下载，请按当前设置重新预览。';
+  if (previewJob && invalidPreviewIds.has(previewJob.id)) $('previewActionHint').textContent = '账号授权或图片规格已变化，请重新预览后下载。';
+  const authBusy = busy || actionPending || authActionPending;
+  $('authLoginButton').disabled = authBusy;
+  $('authConnectButton').disabled = authBusy || !authStatus?.login_pending;
+  $('authCheckButton').disabled = authBusy || !authStatus?.authenticated;
+  $('authLogoutButton').disabled = authBusy || (!authStatus?.authenticated && !authStatus?.login_pending && !authStatus?.expired && !authStatus?.account);
+}
+async function api(path, body, timeout = 45000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const options = {signal: controller.signal, cache: 'no-store', headers: {'Accept':'application/json'}};
+    if (body !== undefined) {
+      options.method = 'POST'; options.headers['Content-Type'] = 'application/json';
+      options.headers['X-API-Token'] = token; options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    let data;
+    try { data = await response.json(); } catch (_) { throw new Error('本地服务返回了无法识别的响应，请查看服务日志。'); }
+    if (!response.ok || data.error) throw new Error(typeof data.error === 'string' ? data.error : (data.message || '请求失败（HTTP ' + response.status + '）'));
+    return data;
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('请求超时，请检查网络或本地服务后重试。');
+    if (error instanceof TypeError) throw new Error('无法连接本地服务，请重新双击“启动 Pixiv 素材下载”。');
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+function renderArtist(artist, total) {
+  if (!artist) return;
+  const id = String(artist.id || '');
+  if (total !== undefined && total !== null && Number.isFinite(Number(total))) knownArtistCounts.set(id, Number(total));
+  const availableTotal = knownArtistCounts.get(id);
+  $('artistName').textContent = artist.name || '未命名艺术家';
+  const readableLabel = authStatus?.authenticated ? '当前账号可读取' : authStatus ? '访客可读取' : '当前可读取';
+  $('artistMeta').textContent = '用户 ID ' + id + (availableTotal !== undefined ? ' · ' + readableLabel + ' ' + availableTotal + ' 件作品' : '');
+  $('artistLink').href = /^\d+$/.test(id) ? 'https://www.pixiv.net/users/' + id : 'https://www.pixiv.net/';
+  $('artistCard').classList.remove('hidden');
+}
+function number(value) { const n = Number(value); return Number.isFinite(n) && n >= 0 ? n : 0; }
+function formatBytes(value) {
+  let size = number(value), unit = 0;
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+  return (unit ? size.toFixed(size >= 100 ? 0 : 1) : Math.round(size)) + ' ' + units[unit];
+}
+function sizeSummary(bytes, unknown, complete) {
+  const count = number(unknown), known = formatBytes(bytes);
+  if (count) return '至少 ' + known + '，另 ' + count + ' 张大小未知';
+  return complete ? known : '已确认 ' + known + '（尚未统计完整）';
+}
+function openPreview() {
+  if (!previewJob) return;
+  closedPreviewJobId = '';
+  if (!$('previewDialog').open) $('previewDialog').showModal();
+}
+function renderPreview(job) {
+  previewJob = job;
+  const data = job.preview || {};
+  const complete = data.complete === true && job.state === 'completed';
+  $('previewArtist').textContent = job.artist ? job.artist.name + ' · 用户 ID ' + job.artist.id : '正在读取艺术家资料…';
+  $('previewImageSize').textContent = '图片规格：' + imageSizeLabel(job.options?.image_size);
+  $('previewMessage').textContent = job.message || (complete ? '预览已完成。' : '正在检查作品和原图大小…');
+  $('previewProcessed').textContent = number(job.processed) + ' / ' + number(job.total);
+  $('previewMatched').textContent = number(data.matched_works);
+  $('previewImages').textContent = number(data.images);
+  $('previewExisting').textContent = number(data.existing);
+  $('previewNewImages').textContent = number(data.new_images);
+  $('previewFailed').textContent = number(job.failed);
+  $('previewNewBytes').textContent = sizeSummary(data.new_bytes_known, data.new_unknown_size, complete);
+  $('previewTotalBytes').textContent = '全部图片总大小：' + sizeSummary(data.total_bytes_known, data.unknown_size, complete);
+  const percent = number(job.total) ? Math.min(100, Math.round(number(job.processed) / number(job.total) * 100)) : (complete ? 100 : 0);
+  $('previewProgressBar').style.width = percent + '%'; $('previewProgressTrack').setAttribute('aria-valuenow', String(percent));
+  $('previewPartial').textContent = !complete ? '当前显示已扫描部分；扫描停止或失败时，数据不能代表完整下载量。预览不保存图片。' : (number(data.unknown_size) ? '部分服务器没有返回文件大小，以上为已确认的最低占用；实际下载后才能确定完整大小。' : '预览只读取作品信息和文件大小，不保存图片。实际占用以下载结果为准。');
+  const conflicts = number(data.conflicts);
+  $('previewConflicts').classList.toggle('hidden', !conflicts);
+  $('previewConflicts').textContent = conflicts + ' 张图片存在同名文件，但无法确认可复用。请先检查文件；预览不会覆盖它们。';
+  $('previewActionHint').textContent = conflicts ? '存在同名冲突，请处理后重新预览。' : number(job.failed) ? '有作品检查失败，请重新预览后再按结果下载。' : complete ? '按此预览下载将使用本次选中的作品，随机选取也会保持一致。' : '预览完成后，可按相同的作品选择开始下载。';
+  if (!$('previewDialog').open && closedPreviewJobId !== job.id) $('previewDialog').showModal();
+}
+function renderJob(job) {
+  latestJob = job || null;
+  if (!job) { updateButtons(); return; }
+  if (running(job)) $('downloadSmall').checked = job.options?.image_size === 'small';
+  const isPreview = job.kind === 'preview';
+  const names = isPreview ? {running:'正在预览', queued:'准备预览', cancelling:'正在停止', completed:'预览完成', cancelled:'预览已停止', failed:'预览失败'} : {running:'正在下载', queued:'准备下载', cancelling:'正在停止', completed:'下载完成', cancelled:'已停止', failed:'任务失败'};
+  $('progressTitle').textContent = isPreview ? '下载量预览进度' : '下载进度';
+  $('stateBadge').textContent = names[job.state] || job.state || '处理中';
+  $('stateBadge').className = 'badge ' + (['running','completed','failed'].includes(job.state) ? job.state : '');
+  $('statusMessage').textContent = job.message || (job.state === 'completed' ? '本次下载已完成。' : '正在读取作品信息…');
+  $('current').textContent = job.current ? '当前：' + String(job.current) : '';
+  const total = number(job.total), processed = number(job.processed);
+  $('processedCount').textContent = processed + ' / ' + total;
+  $('processedLabel').textContent = isPreview ? '已检查 / 作品' : '已处理 / 作品';
+  $('downloadedLabel').textContent = isPreview ? '预览图片数' : '下载图片';
+  $('skippedLabel').textContent = isPreview ? '本地可复用' : '跳过图片';
+  $('downloadedCount').textContent = number(isPreview ? job.preview?.images : job.downloaded);
+  $('skippedCount').textContent = number(isPreview ? job.preview?.existing : job.skipped);
+  $('failedCount').textContent = number(job.failed);
+  $('skippedWorks').textContent = '另有 ' + number(job.skipped_works) + ' 件作品因筛选条件或无法访问而跳过，详情见日志。';
+  $('skippedWorks').classList.toggle('hidden', !number(job.skipped_works));
+  const percent = total ? Math.min(100, Math.round(processed / total * 100)) : (job.state === 'completed' ? 100 : 0);
+  $('progressBar').style.width = percent + '%'; $('progressTrack').setAttribute('aria-valuenow', String(percent));
+  if (job.artist && (!artistPreviewOwnedByInput || running(job))) renderArtist(job.artist, job.available_total ?? job.artist.total);
+  $('folderPanel').classList.toggle('hidden', isPreview || !job.folder);
+  $('folderPath').textContent = job.folder || '';
+  const log = $('logs');
+  const shouldScroll = log.scrollHeight - log.scrollTop - log.clientHeight < 42 || lastJobId !== job.id;
+  log.textContent = Array.isArray(job.logs) && job.logs.length ? job.logs.map(item => typeof item === 'string' ? item : JSON.stringify(item)).join('\n') : '正在准备任务…';
+  if (shouldScroll) log.scrollTop = log.scrollHeight;
+  lastJobId = job.id || '';
+  if (isPreview) renderPreview(job);
+  else if (running(job) && $('previewDialog').open) $('previewDialog').close();
+  updateButtons();
+}
+function currentOptions() {
+  const url = $('artistUrl').value.trim();
+  if (!url) throw new Error('请先输入 Pixiv 艺术家主页或用户 ID。');
+  const limit = Number($('limit').value);
+  if (!Number.isInteger(limit) || limit < 0 || limit > 10000) throw new Error('作品数请填写 0–10000 的整数，0 表示全部。');
+  return {url,limit,order:$('order').value,all_pages:$('allPages').checked,include_ai:$('includeAi').checked,include_r18:$('includeR18').checked,image_size:$('downloadSmall').checked ? 'small' : 'original'};
+}
+async function withAction(callback) {
+  if (actionPending) return;
+  actionPending = true; updateButtons(); clearNotice();
+  try { await callback(); } catch (error) { showNotice(error.message, 'error'); }
+  finally { actionPending = false; updateButtons(); }
+}
+function runAuthAction(path, waitingMessage) {
+  if (running()) { showAuthNotice('请先等待当前下载或预览完成，再更改账号授权。', 'error'); return; }
+  if (actionPending || authActionPending) return;
+  return withAction(async () => {
+    authActionPending = true;
+    updateButtons();
+    showAuthNotice(waitingMessage);
+    try {
+      const data = await api(path, {});
+      renderAuth(data);
+      showAuthNotice(data.message || (data.authenticated ? '账号已连接。' : data.login_pending ? '请在专用的官方窗口登录，再回来连接。' : '当前使用访客身份。'), data.authenticated ? 'success' : '');
+    } catch (error) {
+      showAuthNotice(error.message, 'error');
+    } finally { authActionPending = false; updateButtons(); }
+  });
+}
+$('authLoginButton').addEventListener('click', () => runAuthAction('/api/auth/open-login', '正在打开专用的 Pixiv 官方登录窗口…'));
+$('authConnectButton').addEventListener('click', () => runAuthAction('/api/auth/connect', '正在验证登录状态并连接账号…'));
+$('authCheckButton').addEventListener('click', () => runAuthAction('/api/auth/check', '正在检查已保存的授权…'));
+$('authLogoutButton').addEventListener('click', () => runAuthAction('/api/auth/logout', '正在退出本工具的账号授权…'));
+$('inspectButton').addEventListener('click', () => withAction(async () => {
+  const url = $('artistUrl').value.trim();
+  if (!url) throw new Error('请先输入 Pixiv 艺术家主页或用户 ID。');
+  const originalText = $('inspectButton').textContent;
+  $('inspectButton').textContent = '正在读取…';
+  try {
+    const data = await api('/api/inspect', {url});
+    renderArtist(data.artist, data.total);
+    showNotice('作者资料已读取。当前可读取 ' + number(data.total) + ' 件作品，可按下方设置下载。', 'success');
+  } finally { $('inspectButton').textContent = originalText; }
+}));
+$('downloadForm').addEventListener('submit', event => {
+  event.preventDefault();
+  if (running()) return;
+  withAction(async () => {
+    const data = await api('/api/start', currentOptions());
+    renderJob(data.job || data);
+    showNotice('下载任务已开始，可保持页面打开查看进度。');
+  });
+});
+$('previewButton').addEventListener('click', () => {
+  if (running()) return;
+  withAction(async () => {
+    const data = await api('/api/preview', currentOptions());
+    closedPreviewJobId = '';
+    renderJob(data.job || data);
+    showNotice('正在预览下载量；只检查文件信息，不保存图片。');
+  });
+});
+$('viewPreviewButton').addEventListener('click', openPreview);
+$('closePreviewButton').addEventListener('click', () => $('previewDialog').close());
+$('previewDialog').addEventListener('close', () => { closedPreviewJobId = previewJob?.id || ''; });
+$('startFromPreviewButton').addEventListener('click', () => {
+  if (running() || !previewJob || invalidPreviewIds.has(previewJob.id) || previewJob.state !== 'completed' || previewJob.preview?.complete !== true || number(previewJob.failed) || number(previewJob.preview?.conflicts)) return;
+  withAction(async () => {
+    try {
+      if (!previewJob.options || latestJob?.id !== previewJob.id) throw new Error('预览已失效，请重新预览。');
+      const data = await api('/api/start', {...previewJob.options,preview_id:previewJob.id});
+      $('previewDialog').close();
+      renderJob(data.job || data);
+      showNotice('已按预览中选定的作品开始下载。');
+    } catch (error) { $('previewActionHint').textContent = error.message; throw error; }
+  });
+});
+async function cancelCurrent() {
+  const isPreview = latestJob?.kind === 'preview';
+  const data = await api('/api/cancel', {});
+  if (data.job || data.state) renderJob(data.job || data);
+  showNotice(isPreview ? '已请求停止预览。当前网络请求结束后会安全停止，不保存图片。' : '已请求停止。当前网络请求结束后会安全停止，已下载文件会保留。');
+}
+$('cancelButton').addEventListener('click', () => withAction(async () => {
+  await cancelCurrent();
+}));
+$('stopPreviewButton').addEventListener('click', () => withAction(async () => {
+  if (latestJob?.kind !== 'preview' || latestJob.id !== previewJob?.id) return;
+  try { await cancelCurrent(); } catch (error) { $('previewActionHint').textContent = error.message; throw error; }
+}));
+$('openFolderButton').addEventListener('click', () => withAction(async () => {
+  if (!latestJob?.folder) return;
+  await api('/api/open-folder', {path:latestJob.folder});
+  showNotice('已打开素材文件夹。', 'success');
+}));
+$('copyFolderButton').addEventListener('click', async () => {
+  if (!latestJob?.folder) return;
+  try { await navigator.clipboard.writeText(latestJob.folder); showNotice('素材路径已复制，可在训练界面粘贴选择。', 'success'); }
+  catch (_) { showNotice('无法自动复制，请选中素材文件夹路径手动复制。', 'error'); }
+});
+$('artistUrl').addEventListener('input', () => { artistPreviewOwnedByInput = true; if (!running()) $('artistCard').classList.add('hidden'); });
+$('downloadSmall').addEventListener('change', () => {
+  if (previewJob && (previewJob.options?.image_size || 'original') !== ($('downloadSmall').checked ? 'small' : 'original')) {
+    invalidPreviewIds.add(previewJob.id);
+  }
+  updateButtons();
+});
+async function poll() {
+  try {
+    const data = await api('/api/state', undefined, 18000);
+    if (typeof data.source_root === 'string' && data.source_root) {
+      sourceRootPath = data.source_root;
+    }
+    renderAuth(data.auth);
+    renderJob(data.job);
+    $('service').className = 'service ok'; $('serviceText').textContent = '本地服务已连接';
+    hasConnected = true;
+  } catch (error) {
+    $('service').className = 'service offline'; $('serviceText').textContent = '本地服务连接中断';
+    renderAuth(null);
+    if (!hasConnected) showNotice(error.message, 'error');
+  } finally { pollTimer = setTimeout(poll, document.hidden ? 3000 : 1300); }
+}
+poll();
+</script>
+</body>
+</html>

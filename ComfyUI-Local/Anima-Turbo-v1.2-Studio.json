@@ -1,0 +1,803 @@
+{
+  "id": "a120f8e4-5c31-4b9a-9e72-120000c12dc0",
+  "revision": 0,
+  "last_node_id": 43,
+  "last_link_id": 15,
+  "nodes": [
+    {
+      "id": 10,
+      "type": "UNETLoader",
+      "title": "1 主模型：Anima-Turbo v1.2",
+      "pos": [
+        30,
+        80
+      ],
+      "size": [
+        310,
+        82
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "anima-turbo-v1.2.safetensors",
+        "default"
+      ]
+    },
+    {
+      "id": 11,
+      "type": "CLIPLoader",
+      "title": "文本编码器：Qwen3-0.6B Base（勿替换）",
+      "pos": [
+        30,
+        210
+      ],
+      "size": [
+        310,
+        106
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            4,
+            5
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen_3_06b_base.safetensors",
+        "stable_diffusion",
+        "default"
+      ]
+    },
+    {
+      "id": 12,
+      "type": "VAELoader",
+      "title": "VAE：Qwen Image VAE",
+      "pos": [
+        30,
+        365
+      ],
+      "size": [
+        310,
+        58
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ]
+    },
+    {
+      "id": 13,
+      "type": "Note",
+      "title": "Anima-Turbo v1.2 调参速查便签",
+      "pos": [
+        30,
+        475
+      ],
+      "size": [
+        310,
+        360
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "【Anima-Turbo v1.2 官方最佳食用指南】\n\n1. 裸跑甜点参数：\n   • 步数 (steps) = 8  |  CFG = 1.0\n   • 采样器 = euler / simple（喜欢柔和线条可试 euler_ancestral）\n\n2. 提示词重大变化（切勿照搬旧版）：\n   • 默认【不要写】masterpiece, best quality 或 score_9 等质量词！v1.2 已内置美学与强化学习，乱加质量词反而油腻过曝。\n   • 默认偏精细立体光影（2.5D感）；若想要传统番剧赛璐璐平涂感，在正向词开头加上：anime coloring\n   • 画师词需加 @ 前缀（例：@artist name），常规词条用小写+空格代替下划线。\n\n3. 挂载个人 LoRA 技巧：\n   • 选中上方「Lora1 / Lora2」节点，按 Ctrl + B 即可激活或关闭节点。\n   • 挂 LoRA（强度建议 0.7~0.9）会轻微扰动 8 步蒸馏轨迹，若边缘发毛，把步数从 8 调至 10~12 即可完美收敛（CFG 仍保持 1）。\n\n4. 11GB 显存推荐直出画布（64 整除）：\n   • 竖图：896 × 1344（默认）或 832 × 1216\n   • 方图：1024 × 1024\n   • 横图：1344 × 768 或 1280 × 720\n   • 右下角高清超分分支默认将直出图放大 2 倍（1792×2688）；快速刷草图时可框选右下角四个节点按 Ctrl + B 暂时跳过省显存。"
+      ],
+      "color": "#2b3a4a",
+      "bgcolor": "#1d2733"
+    },
+    {
+      "id": 20,
+      "type": "LoraLoaderModelOnly",
+      "title": "Lora1（按 Ctrl+B 激活/关闭）",
+      "pos": [
+        390,
+        80
+      ],
+      "size": [
+        310,
+        82
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "none",
+        0.8
+      ]
+    },
+    {
+      "id": 21,
+      "type": "LoraLoaderModelOnly",
+      "title": "Lora2（按 Ctrl+B 激活/关闭）",
+      "pos": [
+        730,
+        80
+      ],
+      "size": [
+        310,
+        82
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "none",
+        0.8
+      ]
+    },
+    {
+      "id": 22,
+      "type": "CLIPTextEncode",
+      "title": "2 正向提示词（v1.2 无需写 masterpiece；平涂番剧风可加 anime coloring）",
+      "pos": [
+        390,
+        215
+      ],
+      "size": [
+        650,
+        240
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "safe, 1girl, solo, long silver hair, blue eyes, white sundress, straw hat, holding hat, gentle smile, standing by a sunlit coastal railing, ocean horizon, summer clouds, wind, detailed background"
+      ]
+    },
+    {
+      "id": 23,
+      "type": "CLIPTextEncode",
+      "title": "负向提示词（精简防崩项，勿加 score_*）",
+      "pos": [
+        390,
+        505
+      ],
+      "size": [
+        650,
+        120
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "worst quality, low quality, blurry, jpeg artifacts, chromatic aberration, bad anatomy, extra digits, text, watermark, signature"
+      ]
+    },
+    {
+      "id": 24,
+      "type": "EmptyLatentImage",
+      "title": "3 画布分辨率（竖图 896×1344 / 横图 1344×768）",
+      "pos": [
+        390,
+        680
+      ],
+      "size": [
+        320,
+        110
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "EmptyLatentImage"
+      },
+      "widgets_values": [
+        896,
+        1344,
+        1
+      ]
+    },
+    {
+      "id": 30,
+      "type": "KSampler",
+      "title": "4 采样器（裸跑 8 步 / 挂 LoRA 可 10 步 / CFG 1）",
+      "pos": [
+        1090,
+        215
+      ],
+      "size": [
+        310,
+        270
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 3
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 6
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 7
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": [
+            9
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        42,
+        "randomize",
+        8,
+        1,
+        "euler",
+        "simple",
+        1
+      ]
+    },
+    {
+      "id": 31,
+      "type": "VAEDecode",
+      "title": "VAE 解码",
+      "pos": [
+        1090,
+        540
+      ],
+      "size": [
+        220,
+        48
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 9
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            11,
+            12
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "VAEDecode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 32,
+      "type": "SaveImage",
+      "title": "5 原生直出结果（896×1344）",
+      "pos": [
+        1450,
+        80
+      ],
+      "size": [
+        430,
+        510
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 11
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "Anima-v1.2"
+      ]
+    },
+    {
+      "id": 40,
+      "type": "UpscaleModelLoader",
+      "title": "动漫超分模型",
+      "pos": [
+        1090,
+        680
+      ],
+      "size": [
+        310,
+        58
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "UPSCALE_MODEL",
+          "type": "UPSCALE_MODEL",
+          "links": [
+            13
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "UpscaleModelLoader"
+      },
+      "widgets_values": [
+        "RealESRGAN_x4plus_anime_6B.pth"
+      ]
+    },
+    {
+      "id": 41,
+      "type": "ImageUpscaleWithModel",
+      "title": "RealESRGAN 4x 超分",
+      "pos": [
+        1450,
+        680
+      ],
+      "size": [
+        240,
+        68
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "upscale_model",
+          "type": "UPSCALE_MODEL",
+          "link": 13
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            14
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageUpscaleWithModel"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 42,
+      "type": "ImageScaleBy",
+      "title": "Lanczos 回缩至 2x 超清（1792×2688）",
+      "pos": [
+        1720,
+        680
+      ],
+      "size": [
+        260,
+        106
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 14
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            15
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageScaleBy"
+      },
+      "widgets_values": [
+        "lanczos",
+        0.5
+      ]
+    },
+    {
+      "id": 43,
+      "type": "SaveImage",
+      "title": "6 高清 2x 放大成图（1792×2688）",
+      "pos": [
+        1915,
+        80
+      ],
+      "size": [
+        430,
+        510
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 15
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "Anima-v1.2-HD"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      10,
+      0,
+      20,
+      0,
+      "MODEL"
+    ],
+    [
+      2,
+      20,
+      0,
+      21,
+      0,
+      "MODEL"
+    ],
+    [
+      3,
+      21,
+      0,
+      30,
+      0,
+      "MODEL"
+    ],
+    [
+      4,
+      11,
+      0,
+      22,
+      0,
+      "CLIP"
+    ],
+    [
+      5,
+      11,
+      0,
+      23,
+      0,
+      "CLIP"
+    ],
+    [
+      6,
+      22,
+      0,
+      30,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      7,
+      23,
+      0,
+      30,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      8,
+      24,
+      0,
+      30,
+      3,
+      "LATENT"
+    ],
+    [
+      9,
+      30,
+      0,
+      31,
+      0,
+      "LATENT"
+    ],
+    [
+      10,
+      12,
+      0,
+      31,
+      1,
+      "VAE"
+    ],
+    [
+      11,
+      31,
+      0,
+      32,
+      0,
+      "IMAGE"
+    ],
+    [
+      12,
+      31,
+      0,
+      41,
+      1,
+      "IMAGE"
+    ],
+    [
+      13,
+      40,
+      0,
+      41,
+      0,
+      "UPSCALE_MODEL"
+    ],
+    [
+      14,
+      41,
+      0,
+      42,
+      0,
+      "IMAGE"
+    ],
+    [
+      15,
+      42,
+      0,
+      43,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [
+    {
+      "title": "① Anima v1.2 核心模型底座",
+      "bounding": [
+        15,
+        -25,
+        340,
+        880
+      ],
+      "color": "#3f789e",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "② 可选双槽 LoRA + 提示词与画布",
+      "bounding": [
+        375,
+        -25,
+        685,
+        880
+      ],
+      "color": "#593f9e",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "③ 8步极速采样与直出",
+      "bounding": [
+        1075,
+        -25,
+        1285,
+        640
+      ],
+      "color": "#2d7d46",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "④ 2x 动漫高清放大分支（刷草图可框选按 Ctrl+B 跳过）",
+      "bounding": [
+        1075,
+        625,
+        1285,
+        230
+      ],
+      "color": "#8a6d3b",
+      "font_size": 22,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.72,
+      "offset": [
+        30,
+        30
+      ]
+    },
+    "workflowRendererVersion": "LG"
+  },
+  "version": 0.4,
+  "widget_idx_map": {
+    "30": {
+      "seed": 0,
+      "sampler_name": 4,
+      "scheduler": 5
+    }
+  }
+}

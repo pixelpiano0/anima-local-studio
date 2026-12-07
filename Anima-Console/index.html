@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="api-token" content="__API_TOKEN__">
+  <title>Anima 总控台</title>
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #f3f5f1;
+      --bar: #ffffff;
+      --border: #d9e0d6;
+      --text: #1c241d;
+      --muted: #5d6b5f;
+      --accent: #2c6e49;
+      --accent-hover: #22583a;
+      --accent-soft: #e6f2ea;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --danger: #b42318;
+      --danger-soft: #fee4e2;
+      --offline: #9aa59c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      font-size: 13px;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+    .topbar {
+      height: 48px;
+      flex: 0 0 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 12px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      user-select: none;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--accent);
+    }
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 30px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.7);
+    }
+    .tab-btn.active {
+      background: var(--bar);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--offline);
+      flex: 0 0 8px;
+    }
+    .dot.online { background: #16a34a; }
+    .dot.busy {
+      background: #d97706;
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bar);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { background: var(--bg); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn.danger {
+      color: var(--danger);
+      border-color: #f3c4c0;
+      background: #fff8f7;
+    }
+    .btn.danger:hover:not(:disabled) { background: var(--danger-soft); }
+
+    .banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 14px;
+      font-size: 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--warn-soft);
+      color: #7c2d12;
+    }
+    .banner.error {
+      background: var(--danger-soft);
+      color: #7f1d1d;
+    }
+    .banner[hidden] { display: none; }
+    .banner-close {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+    }
+    .pane {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .pane[hidden] { display: none; }
+    .pane iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #fff;
+    }
+    .pane iframe[hidden] { display: none; }
+
+    .placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .placeholder[hidden] { display: none; }
+    .card {
+      width: min(420px, 100%);
+      padding: 24px;
+      border-radius: 12px;
+      background: var(--bar);
+      border: 1px solid var(--border);
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(18, 28, 20, 0.05);
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .card .big-btn {
+      height: 36px;
+      padding: 0 20px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <span>Anima 总控台</span>
+      </div>
+
+      <nav class="tabs" id="tabs" aria-label="功能切换"></nav>
+
+      <div class="actions">
+        <span class="pill" id="gpuPill" title="显卡显存占用">显存 --</span>
+        <button class="btn" id="freeVramBtn" type="button" hidden title="通知 ComfyUI 卸载缓存模型以腾出显存给训练">释放显存</button>
+        <button class="btn primary" id="toggleSvcBtn" type="button">启动</button>
+        <button class="btn" id="reloadFrameBtn" type="button" title="仅重新加载当前页视图">刷新视图</button>
+        <button class="btn" id="openTabBtn" type="button" title="在浏览器新标签中独立打开当前工具">↗</button>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" hidden>
+      <span id="bannerText"></span>
+      <button class="banner-close" id="bannerClose" type="button" aria-label="关闭提示">×</button>
+    </div>
+
+    <main class="stage" id="stage"></main>
+  </div>
+
+  <script>
+    (() => {
+      const API_TOKEN = document.querySelector('meta[name="api-token"]')?.content || "";
+      const DEFAULT_TAB = "training";
+      const SERVICE_DEFS = [
+        { id: "training", label: "训练工作台", url: "http://127.0.0.1:8189/", note: "模型训练、标图与崩溃恢复" },
+        { id: "comfyui", label: "图片生成器", url: "http://127.0.0.1:8188/", note: "ComfyUI 本地生图（点击切换时按需启动）" },
+        { id: "pixiv", label: "素材下载器", url: "http://127.0.0.1:8190/", note: "Pixiv 素材检索与批量下载" },
+        { id: "prompt", label: "提示词库", url: "http://127.0.0.1:8191/", note: "丹炉词库与风格组合" },
+      ];
+
+      const state = {
+        activeId: DEFAULT_TAB,
+        services: {},
+        starting: {},
+        stopping: {},
+        manuallyStopped: {},
+        loadedSrc: {},
+        gpu: null,
+        bannerTimer: null,
+      };
+
+      const tabsEl = document.getElementById("tabs");
+      const stageEl = document.getElementById("stage");
+      const gpuPillEl = document.getElementById("gpuPill");
+      const freeVramBtn = document.getElementById("freeVramBtn");
+      const toggleSvcBtn = document.getElementById("toggleSvcBtn");
+      const reloadFrameBtn = document.getElementById("reloadFrameBtn");
+      const openTabBtn = document.getElementById("openTabBtn");
+      const bannerEl = document.getElementById("banner");
+      const bannerTextEl = document.getElementById("bannerText");
+      const bannerCloseEl = document.getElementById("bannerClose");
+
+      const dom = { tabs: {}, panes: {}, iframes: {}, placeholders: {}, cardTitles: {}, cardTexts: {}, cardBtns: {} };
+
+      for (const def of SERVICE_DEFS) {
+        state.services[def.id] = { ...def, online: false, busy: false, busy_reason: "" };
+
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "tab-btn";
+        tab.dataset.service = def.id;
+        tab.innerHTML = `<span class="dot"></span><span>${def.label}</span>`;
+        tab.addEventListener("click", () => selectTab(def.id, true));
+        tabsEl.appendChild(tab);
+        dom.tabs[def.id] = tab;
+
+        const pane = document.createElement("section");
+        pane.className = "pane";
+        pane.hidden = def.id !== state.activeId;
+
+        const ph = document.createElement("div");
+        ph.className = "placeholder";
+        ph.innerHTML = `
+          <div class="card">
+            <h2>${def.label}</h2>
+            <p>${def.note}</p>
+            <button class="btn primary big-btn" type="button">立即启动</button>
+          </div>
+        `;
+        const cardBtn = ph.querySelector("button");
+        cardBtn.addEventListener("click", () => startService(def.id));
+
+        const iframe = document.createElement("iframe");
+        iframe.title = def.label;
+        iframe.hidden = true;
+
+        pane.appendChild(ph);
+        pane.appendChild(iframe);
+        stageEl.appendChild(pane);
+
+        dom.panes[def.id] = pane;
+        dom.placeholders[def.id] = ph;
+        dom.cardTitles[def.id] = ph.querySelector("h2");
+        dom.cardTexts[def.id] = ph.querySelector("p");
+        dom.cardBtns[def.id] = cardBtn;
+        dom.iframes[def.id] = iframe;
+      }
+
+      function showBanner(msg, isError = false, autoHideMs = 6000) {
+        if (state.bannerTimer) clearTimeout(state.bannerTimer);
+        bannerTextEl.textContent = msg;
+        bannerEl.classList.toggle("error", isError);
+        bannerEl.hidden = false;
+        if (autoHideMs > 0) {
+          state.bannerTimer = setTimeout(() => { bannerEl.hidden = true; }, autoHideMs);
+        }
+      }
+
+      bannerCloseEl.addEventListener("click", () => { bannerEl.hidden = true; });
+
+      async function apiPost(path, payload) {
+        const resp = await fetch(path, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Token": API_TOKEN,
+          },
+          body: JSON.stringify(payload || {}),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.error || `请求失败 (${resp.status})`);
+        }
+        return data;
+      }
+
+      function render() {
+        for (const def of SERVICE_DEFS) {
+          const svc = state.services[def.id];
+          const isActive = def.id === state.activeId;
+          const isStarting = !!state.starting[def.id];
+          const isStopping = !!state.stopping[def.id];
+
+          const tab = dom.tabs[def.id];
+          tab.classList.toggle("active", isActive);
+          const dot = tab.querySelector(".dot");
+          dot.className = "dot" + (isStarting || isStopping || svc.busy ? " busy" : svc.online ? " online" : "");
+
+          dom.panes[def.id].hidden = !isActive;
+
+          const iframe = dom.iframes[def.id];
+          const ph = dom.placeholders[def.id];
+          if (svc.online && !isStopping) {
+            if (state.loadedSrc[def.id] !== svc.url) {
+              iframe.src = svc.url;
+              state.loadedSrc[def.id] = svc.url;
+            }
+            iframe.hidden = false;
+            ph.hidden = true;
+          } else {
+            if (state.loadedSrc[def.id]) {
+              iframe.src = "about:blank";
+              delete state.loadedSrc[def.id];
+            }
+            iframe.hidden = true;
+            ph.hidden = false;
+
+            const btn = dom.cardBtns[def.id];
+            if (isStarting) {
+              dom.cardTexts[def.id].textContent = `正在启动 ${svc.label}，请稍候（首次加载可能需要十几秒）…`;
+              btn.textContent = "启动中…";
+              btn.disabled = true;
+            } else if (isStopping) {
+              dom.cardTexts[def.id].textContent = `正在停止 ${svc.label}…`;
+              btn.textContent = "停止中…";
+              btn.disabled = true;
+            } else {
+              dom.cardTexts[def.id].textContent = svc.note;
+              btn.textContent = `启动 ${svc.label}`;
+              btn.disabled = false;
+            }
+          }
+        }
+
+        const active = state.services[state.activeId];
+        const actStarting = !!state.starting[state.activeId];
+        const actStopping = !!state.stopping[state.activeId];
+
+        if (active.online) {
+          toggleSvcBtn.textContent = actStopping ? "停止中…" : "停止服务";
+          toggleSvcBtn.className = "btn danger";
+          toggleSvcBtn.disabled = actStopping || active.busy;
+          toggleSvcBtn.title = active.busy ? active.busy_reason : `停止 ${active.label}`;
+        } else {
+          toggleSvcBtn.textContent = actStarting ? "启动中…" : "启动服务";
+          toggleSvcBtn.className = "btn primary";
+          toggleSvcBtn.disabled = actStarting;
+          toggleSvcBtn.title = `启动 ${active.label}`;
+        }
+
+        reloadFrameBtn.disabled = !active.online;
+
+        const comfyOnline = !!state.services.comfyui?.online;
+        freeVramBtn.hidden = !comfyOnline;
+
+        if (state.gpu) {
+          const usedGb = (state.gpu.used_mb / 1024).toFixed(1);
+          const totalGb = (state.gpu.total_mb / 1024).toFixed(1);
+          gpuPillEl.textContent = `显存 ${usedGb} / ${totalGb} GB`;
+          gpuPillEl.title = `${state.gpu.name} · GPU 利用率 ${state.gpu.util_pct}%`;
+        } else {
+          gpuPillEl.textContent = "显存 --";
+          gpuPillEl.title = "未能读取 nvidia-smi";
+        }
+      }
+
+      async function refreshStatus() {
+        try {
+          const resp = await fetch("/api/status", { cache: "no-store" });
+          const data = await resp.json();
+          if (data && data.ok && Array.isArray(data.services)) {
+            for (const s of data.services) {
+              state.services[s.id] = s;
+              if (s.online) delete state.manuallyStopped[s.id];
+            }
+            state.gpu = data.gpu || null;
+            render();
+            return data;
+          }
+        } catch (err) {
+          // Transient polling errors are ignored silently until next tick.
+        }
+        return null;
+      }
+
+      async function startService(id) {
+        if (state.starting[id] || state.services[id]?.online) return;
+        delete state.manuallyStopped[id];
+        state.starting[id] = true;
+        render();
+        try {
+          const res = await apiPost("/api/service/start", { service: id });
+          if (res.service) state.services[id] = res.service;
+          await refreshStatus();
+        } catch (err) {
+          showBanner(`启动失败：${err.message}`, true, 8000);
+        } finally {
+          delete state.starting[id];
+          render();
+        }
+      }
+
+      async function stopService(id) {
+        if (state.stopping[id] || !state.services[id]?.online) return;
+        state.stopping[id] = true;
+        render();
+        try {
+          const res = await apiPost("/api/service/stop", { service: id });
+          state.manuallyStopped[id] = true;
+          if (res.service) state.services[id] = res.service;
+          await refreshStatus();
+        } catch (err) {
+          showBanner(err.message, true, 8000);
+        } finally {
+          delete state.stopping[id];
+          render();
+        }
+      }
+
+      function selectTab(id, autoStart = false) {
+        if (!state.services[id]) return;
+        state.activeId = id;
+        try { localStorage.setItem("anima_console_active_tab", id); } catch {}
+        render();
+        if (autoStart && !state.services[id].online && !state.starting[id] && !state.manuallyStopped[id]) {
+          startService(id);
+        }
+      }
+
+      toggleSvcBtn.addEventListener("click", () => {
+        const active = state.services[state.activeId];
+        if (active.online) stopService(active.id);
+        else startService(active.id);
+      });
+
+      reloadFrameBtn.addEventListener("click", () => {
+        const active = state.services[state.activeId];
+        if (!active.online) return;
+        dom.iframes[active.id].src = active.url;
+        state.loadedSrc[active.id] = active.url;
+      });
+
+      openTabBtn.addEventListener("click", () => {
+        const active = state.services[state.activeId];
+        window.open(active.url, "_blank", "noopener");
+      });
+
+      freeVramBtn.addEventListener("click", async () => {
+        freeVramBtn.disabled = true;
+        try {
+          const res = await apiPost("/api/comfy/free", {});
+          if (res.status?.gpu) state.gpu = res.status.gpu;
+          showBanner(res.message || "已请求释放 ComfyUI 显存。", false, 4500);
+          render();
+        } catch (err) {
+          showBanner(err.message, true, 6500);
+        } finally {
+          freeVramBtn.disabled = false;
+        }
+      });
+
+      (async () => {
+        try {
+          const saved = localStorage.getItem("anima_console_active_tab");
+          if (saved && state.services[saved]) state.activeId = saved;
+        } catch {}
+        await refreshStatus();
+        // Automatically bring up the current tab on first open if it isn't ComfyUI (or start if offline)
+        const active = state.services[state.activeId];
+        if (active && !active.online && state.activeId !== "comfyui") {
+          startService(state.activeId);
+        }
+        setInterval(refreshStatus, 2500);
+      })();
+    })();
+  </script>
+</body>
+</html>

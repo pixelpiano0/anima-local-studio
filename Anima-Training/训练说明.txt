@@ -1,0 +1,24 @@
+Anima 本地画风 LoRA 训练
+
+一、训练产物说明
+在 ComfyUI 的工作流列表打开训练完成后导出的专属工作流，正向提示词里使用训练时设定的触发词（例如 mystyle）。
+训练时可按步数间隔保存中间检查点（如 100 / 200 / 300 步）供效果对比。
+200 步通常是兼顾拟合度与泛化性的折中起点，不代表对所有提示词都最好。
+对照图及其参数：<项目根目录>\Anima-Training\comparison\。
+LoRA 模型文件：<项目根目录>\ComfyUI-Local\ComfyUI_windows_portable\ComfyUI\models\loras。
+
+二、命令行重新训练（进阶）
+素材及同名 UTF-8 描述：<项目根目录>\Anima-Training\curated_style。
+出处和描述记录：<项目根目录>\Anima-Training\curated_style_manifest.json。
+双击 <项目根目录>\Anima-Training\Start-Training.bat：默认使用高显存训练配置。
+如果显存不足，关闭 ComfyUI 和其他占用显存的程序，或双击 Start-Training-Safe.bat 使用低显存配置。
+每次训练都复制图片和描述建立独立快照，避免修改描述后沿用旧缓存。
+预设为 Anima-Base、1024 像素级别、批次 1、FP16、300 步，每 100 步保存一次。
+训练窗口会显示进度，关闭窗口会中断训练。
+训练结束后最终版本会自动生成一个 Anima-LoRA 开头的 ComfyUI 工作流。
+
+三、性能测试参考（RTX 2080 Ti 11GB）
+在本机短测中，低显存配置约 1.86 秒/步、峰值 6820 MiB；高显存配置约 1.71 秒/步、峰值 10105 MiB。
+测量包含桌面占用的显存，实际数值会随其他程序和图像尺寸变化。高显存配置主要提高速度，并不自动提高画质。
+
+样本较少时容易让主题或视角偏向训练图；需要更广泛稳定的画风时，可增加经筛选的多样参考图并仔细描述。
