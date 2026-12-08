@@ -39,14 +39,14 @@
     },
     {
       "id": 8,
-      "type": "VAEDecode",
+      "type": "VAEDecodeTiled",
       "pos": [
         1271.8748590312723,
         147.76471335610395
       ],
       "size": [
-        210,
-        46
+        240,
+        126
       ],
       "flags": {},
       "order": 7,
@@ -77,9 +77,14 @@
       "properties": {
         "cnr_id": "comfy-core",
         "ver": "0.3.40",
-        "Node name for S&R": "VAEDecode"
+        "Node name for S&R": "VAEDecodeTiled"
       },
-      "widgets_values": []
+      "widgets_values": [
+        512,
+        64,
+        64,
+        8
+      ]
     },
     {
       "id": 45,

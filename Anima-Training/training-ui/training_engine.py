@@ -33,19 +33,65 @@ OOM_PATTERN = re.compile(r"CUDA out of memory|CUDA_ERROR_OUT_OF_MEMORY|CUDA erro
 BAD_LOSS = re.compile(r"\b(?:avr_)?loss\s*[=:]\s*[-+]?(?:nan|inf(?:inity)?)\b", re.I)
 STEP_PROGRESS = re.compile(r"steps:.*?\b(\d+)/(\d+)\s+\[", re.I)
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+MEMORY_MODES = ("fast", "safe", "eco")
+GPU_8GB_THRESHOLD_MIB = 8704
 # Keep fast-mode peak total VRAM near ~9.2-9.5 GB even on 1024x1024 buckets so
 # 11 GB GPUs avoid Windows WDDM shared-memory spilling, stepping down cleanly if tight.
 FAST_MODE_BLOCKS = (6, 4, 0)
-SAFE_MODE_BLOCKS = (0,)
+SAFE_MODE_BLOCKS = (0, 0)
+
+
+def gpu_memory_info_mib():
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--id=0", "--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5, check=True,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        parts = [part.strip() for part in result.stdout.splitlines()[0].split(",")]
+        return int(parts[0]), int(parts[1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None, None
+
+
+def gpu_used_mib():
+    return gpu_memory_info_mib()[0]
+
+
+def is_8gb_class_gpu(total_mib=None):
+    if total_mib is None:
+        total_mib = gpu_memory_info_mib()[1]
+    return bool(total_mib is not None and total_mib <= GPU_8GB_THRESHOLD_MIB)
+
+
+def default_memory_mode(total_mib=None):
+    return "eco" if is_8gb_class_gpu(total_mib) else "fast"
+
+
+def attempts_for_memory_mode(mode):
+    """Return ordered training attempt specs for a memory mode."""
+    if mode == "fast":
+        return [
+            {"dir": "blocks_6", "blocks": 6, "blocks_to_swap": 0, "optimizer": "AdamW", "split_attn": False},
+            {"dir": "blocks_4", "blocks": 4, "blocks_to_swap": 0, "optimizer": "AdamW", "split_attn": False},
+            {"dir": "blocks_0", "blocks": 0, "blocks_to_swap": 0, "optimizer": "AdamW", "split_attn": True},
+        ]
+    if mode == "safe":
+        return [
+            {"dir": "blocks_0", "blocks": 0, "blocks_to_swap": 0, "optimizer": "AdamW", "split_attn": True},
+            {"dir": "blocks_0_swap8", "blocks": 0, "blocks_to_swap": 8, "optimizer": "AdamW8bit", "split_attn": True},
+        ]
+    if mode == "eco":
+        return [
+            {"dir": "blocks_0_swap8", "blocks": 0, "blocks_to_swap": 8, "optimizer": "AdamW8bit", "split_attn": True},
+            {"dir": "blocks_0_swap14", "blocks": 0, "blocks_to_swap": 14, "optimizer": "AdamW8bit", "split_attn": True},
+        ]
+    raise ValueError("未知的显存配置。")
 
 
 def blocks_for_memory_mode(mode):
     """Return the gradient-checkpointing skip_blocks fallback sequence for a memory mode."""
-    if mode == "fast":
-        return list(FAST_MODE_BLOCKS)
-    if mode == "safe":
-        return list(SAFE_MODE_BLOCKS)
-    raise ValueError("未知的显存配置。")
+    return [item["blocks"] for item in attempts_for_memory_mode(mode)]
 
 
 def atomic_bytes(path, data):
@@ -178,7 +224,8 @@ def create_snapshot(pairs, job_dir, trigger, old_trigger, *, approved_items=None
 
 
 def training_command(config, weights_dir, name, steps, interval, blocks, *, learning_rate=0.0001,
-                     parent_weights=None, parent_info=None):
+                     parent_weights=None, parent_info=None, blocks_to_swap=0,
+                     optimizer_type="AdamW", split_attn=False):
     command = [
         str(PYTHON), "-u", str(TRAINER_DIR / "anima_train_network.py"),
         "--pretrained_model_name_or_path", str(MODEL_DIR / "diffusion_models" / "anima-base-v1.0.safetensors"),
@@ -186,7 +233,8 @@ def training_command(config, weights_dir, name, steps, interval, blocks, *, lear
         "--vae", str(MODEL_DIR / "vae" / "qwen_image_vae.safetensors"),
         "--dataset_config", str(config), "--output_dir", str(weights_dir), "--output_name", name,
         "--save_model_as", "safetensors", "--network_module", "networks.lora_anima",
-        "--network_train_unet_only", "--learning_rate", format(learning_rate, ".12g"), "--optimizer_type", "AdamW",
+        "--network_train_unet_only", "--learning_rate", format(learning_rate, ".12g"),
+        "--optimizer_type", str(optimizer_type),
         "--lr_scheduler", "constant", "--timestep_sampling", "sigmoid", "--discrete_flow_shift", "1.0",
         "--max_train_steps", str(steps), "--save_every_n_steps", str(interval),
         "--mixed_precision", "fp16", "--save_precision", "fp16", "--seed", "42",
@@ -194,6 +242,10 @@ def training_command(config, weights_dir, name, steps, interval, blocks, *, lear
         "--cache_latents_to_disk", "--cache_text_encoder_outputs_to_disk", "--qwen_image_vae_2d",
         "--max_data_loader_n_workers", "0",
     ]
+    if int(blocks_to_swap) > 0:
+        command.extend(["--blocks_to_swap", str(int(blocks_to_swap))])
+    if split_attn:
+        command.append("--split_attn")
     if parent_weights is not None:
         # Native Anima creation reads each module's original rank and alpha, then
         # loads its learned tensors; optimizer and additional-step counter start fresh.
@@ -207,7 +259,7 @@ def training_command(config, weights_dir, name, steps, interval, blocks, *, lear
     return command
 
 
-def prepare_training_gpu(report=None):
+def prepare_training_gpu(report=None, mode="fast"):
     """Ensure ComfyUI is not actively generating, unload its idle VRAM cache, and wait for prompt-library translation to yield."""
     try:
         with urlopen("http://127.0.0.1:8188/queue", timeout=2.5) as resp:
@@ -229,6 +281,7 @@ def prepare_training_gpu(report=None):
     except OSError:
         pass
 
+    min_free_mib = 4600 if mode == "eco" else 5600
     deadline = time.monotonic() + 15.0
     notified = False
     while time.monotonic() < deadline:
@@ -240,8 +293,8 @@ def prepare_training_gpu(report=None):
         except (URLError, OSError, ValueError):
             translating = False
         if not translating:
-            used = gpu_used_mib()
-            if used is None or used <= 2560 or not notified:
+            used, total = gpu_memory_info_mib()
+            if used is None or (used <= 2560 and (total is None or (total - used) >= min_free_mib)):
                 break
         if report is not None and not notified:
             report(progress=4, message="正在等待后台词库翻译或空闲缓存释放显存…")
@@ -249,34 +302,51 @@ def prepare_training_gpu(report=None):
         time.sleep(0.6)
 
 
-def gpu_used_mib():
-    try:
-        result = subprocess.run(
-            ["nvidia-smi", "--id=0", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=5, check=True,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-        )
-        return int(result.stdout.splitlines()[0].strip())
-    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
-        return None
+def _normalize_attempt_spec(attempt_spec):
+    if isinstance(attempt_spec, dict):
+        return {
+            "dir": str(attempt_spec["dir"]),
+            "blocks": int(attempt_spec["blocks"]),
+            "blocks_to_swap": int(attempt_spec.get("blocks_to_swap", 0)),
+            "optimizer": str(attempt_spec.get("optimizer", "AdamW")),
+            "split_attn": bool(attempt_spec.get("split_attn", False)),
+        }
+    blocks = int(attempt_spec)
+    return {
+        "dir": f"blocks_{blocks}",
+        "blocks": blocks,
+        "blocks_to_swap": 0,
+        "optimizer": "AdamW",
+        "split_attn": False,
+    }
 
 
-def run_attempt(config, job_dir, name, steps, interval, blocks, report, *, learning_rate=0.0001,
+def run_attempt(config, job_dir, name, steps, interval, attempt_spec, report, *, learning_rate=0.0001,
                 parent_weights=None, parent_info=None):
-    attempt = job_dir / f"blocks_{blocks}"
+    spec = _normalize_attempt_spec(attempt_spec)
+    blocks = spec["blocks"]
+    blocks_to_swap = spec["blocks_to_swap"]
+    optimizer_type = spec["optimizer"]
+    split_attn = spec["split_attn"]
+    attempt = job_dir / spec["dir"]
     weights_dir = attempt / "weights"
     weights_dir.mkdir(parents=True, exist_ok=False)
     log_path = attempt / "training.log"
-    command = training_command(config, weights_dir, name, steps, interval, blocks,
-                               learning_rate=learning_rate, parent_weights=parent_weights, parent_info=parent_info)
+    command = training_command(
+        config, weights_dir, name, steps, interval, blocks,
+        learning_rate=learning_rate, parent_weights=parent_weights, parent_info=parent_info,
+        blocks_to_swap=blocks_to_swap, optimizer_type=optimizer_type, split_attn=split_attn,
+    )
     write_json(attempt / "command.json", command)
     env = os.environ.copy()
+    env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     env.update({"HF_HOME": str(TRAINING_ROOT / "cache" / "huggingface"),
                 "TEMP": str(TRAINING_ROOT / "scratch"), "TMP": str(TRAINING_ROOT / "scratch"),
                 "PYTHONUTF8": "1", "TOKENIZERS_PARALLELISM": "false"})
     started, completed, peak = time.monotonic(), 0, None
     oom, nonfinite = False, False
     lines, carry = deque(maxlen=35), ""
+    swap_note = f" · 交换 {blocks_to_swap} 块" if blocks_to_swap > 0 else ""
     with log_path.open("wb") as log:
         process = subprocess.Popen(command, cwd=TRAINER_DIR, env=env, stdout=log, stderr=subprocess.STDOUT,
                                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
@@ -304,10 +374,11 @@ def run_attempt(config, job_dir, name, steps, interval, blocks, report, *, learn
                     if used is not None:
                         peak = max(used, peak or 0)
                     report(progress=min(94, 5 + int(89 * completed / steps)),
-                           message=f"训练 {completed}/{steps} 步 · 保留 {blocks} 块" +
+                           message=f"训练 {completed}/{steps} 步 · 保留 {blocks} 块{swap_note}" +
                                    (f" · 显存 {used / 1024:.1f} GB" if used is not None else ""),
                            log_tail=list(lines) + ([carry[-450:]] if carry.strip() else []),
                            completed_steps=completed, trainer_pid=process.pid, retained_blocks=blocks,
+                           blocks_to_swap=blocks_to_swap, optimizer_type=optimizer_type,
                            observed_peak_mib=peak, log=str(log_path),
                            elapsed_seconds=round(time.monotonic() - started))
                     if exited:
@@ -321,7 +392,9 @@ def run_attempt(config, job_dir, name, steps, interval, blocks, report, *, learn
                 process.kill()
                 process.wait()
             raise
-    result = {"blocks": blocks, "completed_steps": completed, "exit_code": process.returncode,
+    result = {"attempt_dir": spec["dir"], "blocks": blocks, "blocks_to_swap": blocks_to_swap,
+              "optimizer": optimizer_type, "split_attn": split_attn,
+              "completed_steps": completed, "exit_code": process.returncode,
               "duration_seconds": round(time.monotonic() - started), "oom": oom,
               "nonfinite_loss": nonfinite, "log": str(log_path), "observed_peak_mib": peak}
     write_json(attempt / "result.json", result)
@@ -525,16 +598,22 @@ def prune_completed_job_cache(job_dir, superseded_job_id=None):
                 ckpt.unlink(missing_ok=True)
 
 
-def _execute_training_loop(config, job_dir, name, steps, interval, blocks_to_try, report, *,
+def _execute_training_loop(config, job_dir, name, steps, interval, attempts_to_try, report, *,
                            learning_rate, parent_weights, parent, training_mode,
-                           cumulative, pairs_count, graph, lineage, workflow_name):
+                           cumulative, pairs_count, graph, lineage, workflow_name,
+                           memory_mode="fast"):
     (TRAINING_ROOT / "scratch").mkdir(parents=True, exist_ok=True)
-    prepare_training_gpu(report)
-    for blocks in blocks_to_try:
+    prepare_training_gpu(report, mode=memory_mode)
+    for index, attempt_spec in enumerate(attempts_to_try):
+        spec = _normalize_attempt_spec(attempt_spec)
+        blocks = spec["blocks"]
+        swap = spec["blocks_to_swap"]
+        swap_note = f" · 交换 {swap} 块" if swap > 0 else ""
         report(progress=5, message=("从已有 LoRA 权重继续学习" if parent else "从底模新训") +
-               f" · 本次 {steps} 步 · 保留 {blocks} 块 · 正在准备缓存…", training_mode=training_mode,
-               parent_lora=parent["name"] if parent else "", added_steps=steps, cumulative_steps=cumulative)
-        result, weights_dir = run_attempt(config, job_dir, name, steps, interval, blocks, report,
+               f" · 本次 {steps} 步 · 保留 {blocks} 块{swap_note} · 正在准备缓存…", training_mode=training_mode,
+               parent_lora=parent["name"] if parent else "", added_steps=steps, cumulative_steps=cumulative,
+               retained_blocks=blocks, blocks_to_swap=swap, optimizer_type=spec["optimizer"])
+        result, weights_dir = run_attempt(config, job_dir, name, steps, interval, spec, report,
                                          learning_rate=learning_rate, parent_weights=parent_weights, parent_info=parent)
         if result["exit_code"] == 0 and result["completed_steps"] >= steps and not result["nonfinite_loss"]:
             report(progress=96, message="训练完成，检查模型数值并导入 ComfyUI…")
@@ -548,8 +627,8 @@ def _execute_training_loop(config, job_dir, name, steps, interval, blocks_to_try
                    processed=pairs_count, completed_steps=steps, training_mode=training_mode,
                    parent_lora=parent["name"] if parent else "", added_steps=steps, cumulative_steps=cumulative, **outputs)
             return
-        if result["oom"] and blocks != blocks_to_try[-1]:
-            report(progress=5, message="显存不足，自动降低保留块数并从头重试…")
+        if result["oom"] and index + 1 < len(attempts_to_try):
+            report(progress=5, message="显存不足，自动切换更省显存的分块交换档位并从头重试…")
             continue
         reason = "显存不足" if result["oom"] else "损失出现 NaN/Inf" if result["nonfinite_loss"] else "训练进程未正常完成"
         raise RuntimeError(f"{reason}，模型未导入。详细日志：{result['log']}")
@@ -564,9 +643,11 @@ def find_job_checkpoints(job_dir):
         if not path.is_file() or path.name.startswith("."):
             continue
         blocks = None
-        match = re.fullmatch(r"blocks_(\d+)", path.parent.parent.name)
+        blocks_to_swap = 0
+        match = re.fullmatch(r"blocks_(\d+)(?:_swap(\d+))?", path.parent.parent.name)
         if match:
             blocks = int(match.group(1))
+            blocks_to_swap = int(match.group(2) or 0)
         step_match = re.search(r"-step(\d+)$", path.stem)
         filename_steps = int(step_match.group(1)) if step_match else None
         try:
@@ -575,6 +656,7 @@ def find_job_checkpoints(job_dir):
             steps = info.get("trained_steps") if info.get("trained_steps") is not None else filename_steps
             candidates.append({
                 "name": path.name, "path": str(path), "blocks": blocks,
+                "blocks_to_swap": blocks_to_swap,
                 "steps": steps, "size": stat.st_size, "mtime_ns": stat.st_mtime_ns,
                 "compatible": bool(info.get("compatible")), "error": info.get("error", ""),
                 "rank": info.get("rank"), "alpha": info.get("alpha"),
@@ -583,6 +665,7 @@ def find_job_checkpoints(job_dir):
             stat = path.stat() if path.exists() else None
             candidates.append({
                 "name": path.name, "path": str(path), "blocks": blocks,
+                "blocks_to_swap": blocks_to_swap,
                 "steps": filename_steps, "size": stat.st_size if stat else 0,
                 "mtime_ns": stat.st_mtime_ns if stat else 0,
                 "compatible": False, "error": str(exc), "rank": None, "alpha": None,
@@ -702,7 +785,7 @@ def resume_job(request, report):
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= 1_000_000:
         raise ValueError("训练步数必须是 1 到 1000000 的整数。")
     mode = request.get("memory_mode", "fast")
-    if mode not in {"fast", "safe"}:
+    if mode not in MEMORY_MODES:
         raise ValueError("未知的显存配置。")
     source_job_id = request.get("recovery_source_job", "")
     if not isinstance(source_job_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", source_job_id):
@@ -783,7 +866,8 @@ def resume_job(request, report):
         pairs_count = len(pairs)
 
     interval = max(100, ((steps + 999) // 1000) * 100)
-    blocks_to_try = blocks_for_memory_mode(mode)
+    attempts_to_try = attempts_for_memory_mode(mode)
+    blocks_to_try = [a["blocks"] for a in attempts_to_try]
     parent_steps = parent.get("cumulative_steps") if parent else 0
     cumulative = parent_steps + steps if parent_steps is not None else None
     lineage = {"format_version": 1, "training_mode": training_mode, "parent": parent,
@@ -799,11 +883,13 @@ def resume_job(request, report):
                    workflow_author_source=workflow_identity["author_source"])
     write_json(job_dir / "training.json", {"name": name, "steps": steps, "images": pairs_count,
                                           "memory_mode": mode, "blocks_to_try": blocks_to_try,
+                                          "attempts_to_try": attempts_to_try,
                                           "save_every": interval, **lineage})
-    _execute_training_loop(config, job_dir, name, steps, interval, blocks_to_try, report,
+    _execute_training_loop(config, job_dir, name, steps, interval, attempts_to_try, report,
                            learning_rate=learning_rate, parent_weights=parent_weights, parent=parent,
                            training_mode=training_mode, cumulative=cumulative, pairs_count=pairs_count,
-                           graph=graph, lineage=lineage, workflow_name=workflow_identity["workflow_name"])
+                           graph=graph, lineage=lineage, workflow_name=workflow_identity["workflow_name"],
+                           memory_mode=mode)
 
 
 def train(request, report):
@@ -811,7 +897,7 @@ def train(request, report):
     if isinstance(steps, bool) or not isinstance(steps, int) or not 1 <= steps <= 1_000_000:
         raise ValueError("训练步数必须是 1 到 1000000 的整数。")
     mode = request.get("memory_mode", "fast")
-    if mode not in {"fast", "safe"}:
+    if mode not in MEMORY_MODES:
         raise ValueError("未知的显存配置。")
     training_mode, learning_rate = continuation_settings(request)
     job_dir = Path(request["job_dir"])
@@ -848,7 +934,8 @@ def train(request, report):
     config = create_snapshot(pairs, job_dir, request["trigger"], previous,
                              approved_items=request["images"])
     interval = max(100, ((steps + 999) // 1000) * 100)
-    blocks_to_try = blocks_for_memory_mode(mode)
+    attempts_to_try = attempts_for_memory_mode(mode)
+    blocks_to_try = [a["blocks"] for a in attempts_to_try]
     parent_steps = parent.get("cumulative_steps") if parent else 0
     cumulative = parent_steps + steps if parent_steps is not None else None
     lineage = {"format_version": 1, "training_mode": training_mode, "parent": parent,
@@ -863,8 +950,10 @@ def train(request, report):
                    workflow_author_source=workflow_identity["author_source"])
     write_json(job_dir / "training.json", {"name": name, "steps": steps, "images": len(pairs),
                                           "memory_mode": mode, "blocks_to_try": blocks_to_try,
+                                          "attempts_to_try": attempts_to_try,
                                           "save_every": interval, **lineage})
-    _execute_training_loop(config, job_dir, name, steps, interval, blocks_to_try, report,
+    _execute_training_loop(config, job_dir, name, steps, interval, attempts_to_try, report,
                            learning_rate=learning_rate, parent_weights=parent_weights, parent=parent,
                            training_mode=training_mode, cumulative=cumulative, pairs_count=len(pairs),
-                           graph=graph, lineage=lineage, workflow_name=workflow_identity["workflow_name"])
+                           graph=graph, lineage=lineage, workflow_name=workflow_identity["workflow_name"],
+                           memory_mode=mode)

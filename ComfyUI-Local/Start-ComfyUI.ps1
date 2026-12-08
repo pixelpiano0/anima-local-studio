@@ -1,4 +1,4 @@
-param([switch]$NoBrowser)
+param([switch]$NoBrowser, [switch]$EcoMode, [switch]$NormalMode)
 
 $ErrorActionPreference = 'Stop'
 $address = 'http://127.0.0.1:8188'
@@ -42,6 +42,97 @@ function Get-ExistingComfyProcesses {
 function Open-ComfyPage {
     Write-Output "ComfyUI is ready: $address"
     if (-not $NoBrowser) { Start-Process -FilePath $address }
+}
+
+function Get-EconomyVramArgs {
+    $totalMib = 0
+    $prevEap = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'SilentlyContinue'
+        $smiCmd = Get-Command 'nvidia-smi' -ErrorAction SilentlyContinue
+        if ($smiCmd) {
+            $smiOut = & $smiCmd.Source --id=0 --query-gpu=memory.total --format=csv,noheader,nounits 2>$null
+            if ($LASTEXITCODE -eq 0 -and $smiOut) {
+                $firstLine = ($smiOut | Select-Object -First 1).ToString().Trim()
+                $parsed = 0.0
+                if ([double]::TryParse($firstLine, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$parsed)) {
+                    $totalMib = [int][math]::Round($parsed)
+                }
+            }
+        }
+    }
+    catch {
+        $totalMib = 0
+    }
+    finally {
+        $ErrorActionPreference = $prevEap
+    }
+
+    $savedMode = ''
+    try {
+        $configPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'Anima-Training\training-ui\config.json'
+        if (Test-Path -LiteralPath $configPath) {
+            $cfg = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $cfg -and $null -ne $cfg.PSObject.Properties['settings'] -and $null -ne $cfg.settings) {
+                $savedMode = ([string]$cfg.settings.memory_mode).Trim().ToLowerInvariant()
+            }
+        }
+    }
+    catch {
+        $savedMode = ''
+    }
+
+    $envMode = if ($env:ANIMA_MEMORY_MODE) { ([string]$env:ANIMA_MEMORY_MODE).Trim().ToLowerInvariant() } else { '' }
+    $resolvedMode = ''
+    if ($script:NormalMode.IsPresent) {
+        $resolvedMode = 'fast'
+    }
+    elseif ($script:EcoMode.IsPresent) {
+        $resolvedMode = 'eco'
+    }
+    elseif ($envMode -in @('fast', 'safe', 'eco')) {
+        $resolvedMode = $envMode
+    }
+    elseif ($savedMode -in @('fast', 'safe', 'eco')) {
+        $resolvedMode = $savedMode
+    }
+    else {
+        $resolvedMode = if ($totalMib -gt 0 -and $totalMib -le 8704) { 'eco' } else { 'fast' }
+    }
+    $ecoActive = ($resolvedMode -eq 'eco')
+
+    if ($ecoActive) {
+        if ($totalMib -gt 0) {
+            $builtInHeadroomMib = [math]::Round($totalMib * 0.16)
+            $headroomGb = [math]::Max(0.65, [math]::Round(($totalMib - 6450 - $builtInHeadroomMib) / 1024.0, 2))
+            $reserveGb = [math]::Max(1.6, [math]::Round(($totalMib - 6350) / 1024.0, 2))
+        }
+        else {
+            $headroomGb = 0.75
+            $reserveGb = 1.8
+        }
+        return @{
+            MemoryMode = $resolvedMode
+            EcoActive  = $true
+            HeadroomGb = $headroomGb
+            ReserveGb  = $reserveGb
+            TotalMib   = $totalMib
+            Args       = @(
+                '--vram-headroom', $headroomGb.ToString([System.Globalization.CultureInfo]::InvariantCulture),
+                '--reserve-vram', $reserveGb.ToString([System.Globalization.CultureInfo]::InvariantCulture),
+                '--disable-smart-memory'
+            )
+        }
+    }
+
+    return @{
+        MemoryMode = $resolvedMode
+        EcoActive  = $false
+        HeadroomGb = 0
+        ReserveGb  = 0
+        TotalMib   = $totalMib
+        Args       = @()
+    }
 }
 
 function Wait-ComfyReady($startedProcess, $stderrPath) {
@@ -90,7 +181,16 @@ try {
     }
     if (Test-ComfyPort) { throw "Port 8188 is occupied but is not responding as ComfyUI. No additional instance was started. Check $address or close the application using this port." }
 
-    # Auto-seed bundled starter workflows into ComfyUI sidebar if not already present
+    # Auto-seed bundled starter workflows and zero-restart VRAM hot-switch bridge into ComfyUI
+    $bridgeSource = Join-Path $PSScriptRoot 'anima_vram_mode_bridge.py'
+    $customNodesDir = Join-Path $portableDirectory 'ComfyUI\custom_nodes'
+    $hasRuntimeBridge = $false
+    if ((Test-Path -LiteralPath $bridgeSource) -and (Test-Path -LiteralPath (Join-Path $portableDirectory 'ComfyUI'))) {
+        New-Item -ItemType Directory -Path $customNodesDir -Force | Out-Null
+        Copy-Item -LiteralPath $bridgeSource -Destination (Join-Path $customNodesDir 'anima_vram_mode_bridge.py') -Force
+        $hasRuntimeBridge = $true
+    }
+
     $userDefaultDir = Join-Path $portableDirectory 'ComfyUI\user\default'
     $userWorkflowsDir = Join-Path $userDefaultDir 'workflows'
     if (Test-Path -LiteralPath (Join-Path $portableDirectory 'ComfyUI')) {
@@ -116,10 +216,26 @@ try {
     $runName = 'startup-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
     $stdoutPath = Join-Path $logDirectory ($runName + '.stdout.log')
     $stderrPath = Join-Path $logDirectory ($runName + '.stderr.log')
+    $vramPlan = Get-EconomyVramArgs
     $arguments = @('-s', 'ComfyUI\main.py', '--windows-standalone-build', '--listen', '127.0.0.1', '--port', '8188', '--disable-auto-launch')
+    if ((-not $hasRuntimeBridge) -and $vramPlan.Args.Count -gt 0) {
+        $arguments += $vramPlan.Args
+        Write-Output ("Economy VRAM mode enabled (--vram-headroom {0} GB, --disable-smart-memory)." -f $vramPlan.HeadroomGb.ToString([System.Globalization.CultureInfo]::InvariantCulture))
+    }
+    elseif ($hasRuntimeBridge -and $vramPlan.EcoActive) {
+        Write-Output 'Economy VRAM mode active via zero-restart runtime bridge (/anima/vram_mode).'
+    }
     $env:PYTHONUTF8 = '1'
     $process = Start-Process -FilePath $pythonPath -ArgumentList $arguments -WorkingDirectory $portableDirectory -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
-    @{ pid = $process.Id; stdout = $stdoutPath; stderr = $stderrPath } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $logDirectory 'last-startup.json') -Encoding utf8
+    @{
+        pid              = $process.Id
+        stdout           = $stdoutPath
+        stderr           = $stderrPath
+        memory_mode      = $vramPlan.MemoryMode
+        eco_mode         = $vramPlan.EcoActive
+        vram_headroom_gb = $vramPlan.HeadroomGb
+        reserve_vram_gb  = $vramPlan.ReserveGb
+    } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $logDirectory 'last-startup.json') -Encoding utf8
     Write-Output 'Starting ComfyUI. The browser will open when the service is ready...'
     $null = Wait-ComfyReady $process $stderrPath
     Open-ComfyPage

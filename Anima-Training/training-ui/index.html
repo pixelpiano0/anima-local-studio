@@ -77,7 +77,7 @@
           <div class="field"><label for="trigger">触发词</label><input id="trigger" value="mystyle" spellcheck="false" autocomplete="off"><p class="hint">出图时使用同一触发词。训练时会把它加入描述副本。</p></div>
           <div class="field"><label id="steps-label" for="steps">训练步数</label><input id="steps" type="number" min="1" max="10000" step="1" value="300"><p id="steps-hint" class="hint">每隔一段步数保存检查点，方便比较效果。</p></div>
           <div class="field"><label for="learning-rate">学习率</label><input id="learning-rate" type="number" min="0.0000001" max="0.001" step="any" value="0.0001"><p id="learning-rate-hint" class="hint">新训练默认 0.0001，可按需要调整。</p></div>
-          <div class="field"><label for="memory-mode">显存模式</label><select id="memory-mode"><option value="fast">高显存 · 约 9.5GB</option><option value="safe">低显存 · 约 7GB</option></select></div>
+          <div class="field"><label for="memory-mode">显存模式</label><select id="memory-mode"><option value="fast">高显存 · 约 9.5GB（11G/12G+ 推荐）</option><option value="safe">低显存 · 约 7.5GB（10G 适用）</option><option value="eco">经济模式 · 约 6.5GB（8G 显卡推荐）</option></select><p id="memory-mode-hint" class="hint">按显卡容量控制训练、9B 打标与生图的显存预算。</p></div>
           <div class="field"><label class="check"><input type="checkbox" id="require-reviewed">额外要求所有图片人工确认</label><p id="review-training-hint" class="hint">训练准入检查始终开启；关闭此项也不能绕过风险拦截。</p></div>
           <button type="button" id="train" class="primary train-button" disabled>开始训练</button>
         </div>
@@ -101,7 +101,7 @@
               <div class="field" style="margin:0"><label for="recovery-steps">续跑／重试步数</label><input id="recovery-steps" type="number" min="1" max="100000" step="1" value="300"></div>
               <div class="field" style="margin:0"><label for="recovery-lr">学习率</label><input id="recovery-lr" type="number" min="0.0000001" max="0.001" step="any" value="0.0001"></div>
             </div>
-            <div class="field"><label for="recovery-memory">显存模式</label><select id="recovery-memory"><option value="fast">高显存 · 约 9.5GB</option><option value="safe">低显存 · 约 7GB（显存不足建议切换）</option></select></div>
+            <div class="field"><label for="recovery-memory">显存模式</label><select id="recovery-memory"><option value="fast">高显存 · 约 9.5GB</option><option value="safe">低显存 · 约 7.5GB</option><option value="eco">经济模式 · 约 6.5GB（8G 显卡／显存不足推荐）</option></select></div>
             <div class="recovery-actions">
               <button type="button" id="recovery-resume" class="primary">从检查点续跑剩余步数</button>
               <button type="button" id="recovery-install">直接导出此检查点到 ComfyUI</button>
@@ -134,7 +134,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const token = document.querySelector('meta[name="api-token"]').content;
-  const ui = {folder:$('folder-path'),browse:$('browse'),open:$('open-folder'),recent:$('recent'),summary:$('dataset-summary'),gallery:$('gallery'),count:$('image-count'),preview:$('preview'),placeholder:$('preview-placeholder'),caption:$('caption'),save:$('save-caption'),saveState:$('save-state'),captionFile:$('caption-file'),generate:$('generate-captions'),overwrite:$('overwrite'),trigger:$('trigger'),steps:$('steps'),memory:$('memory-mode'),train:$('train'),label:$('job-label'),message:$('job-message'),progressLine:$('progress-line'),progress:$('progress'),progressNumber:$('progress-number'),cancel:$('cancel'),logs:$('logs'),logDetails:$('log-details'),result:$('result'),workflow:$('workflow-name'),download:$('workflow-download'),output:$('output-path'),error:$('error'),connection:$('connection'),toast:$('toast')};
+  const ui = {folder:$('folder-path'),browse:$('browse'),open:$('open-folder'),recent:$('recent'),summary:$('dataset-summary'),gallery:$('gallery'),count:$('image-count'),preview:$('preview'),placeholder:$('preview-placeholder'),caption:$('caption'),save:$('save-caption'),saveState:$('save-state'),captionFile:$('caption-file'),generate:$('generate-captions'),overwrite:$('overwrite'),trigger:$('trigger'),steps:$('steps'),memory:$('memory-mode'),memoryHint:$('memory-mode-hint'),train:$('train'),label:$('job-label'),message:$('job-message'),progressLine:$('progress-line'),progress:$('progress'),progressNumber:$('progress-number'),cancel:$('cancel'),logs:$('logs'),logDetails:$('log-details'),result:$('result'),workflow:$('workflow-name'),download:$('workflow-download'),output:$('output-path'),error:$('error'),connection:$('connection'),toast:$('toast')};
   Object.assign(ui,{folderDialog:$('folder-dialog'),folderClose:$('folder-close'),folderCancel:$('folder-cancel'),folderDrive:$('folder-drive'),folderUp:$('folder-up'),chooserPath:$('chooser-path'),chooserFolders:$('chooser-folders'),chooserError:$('chooser-error'),folderUse:$('folder-use')});
   Object.assign(ui,{previous:$('previous-image'),next:$('next-image'),position:$('image-position'),reviewState:$('review-state'),nextUnreviewed:$('next-unreviewed'),markUnreviewed:$('mark-unreviewed'),confirm:$('confirm-caption'),aiAll:$('ai-review-all'),aiSelected:$('ai-review-selected'),aiDetails:$('ai-details'),aiOriginalBlock:$('ai-original-block'),aiOriginal:$('ai-original'),aiCaptionBlock:$('ai-caption-block'),aiCaption:$('ai-caption'),aiNotesBlock:$('ai-notes-block'),aiNotes:$('ai-notes'),aiError:$('ai-error')});
   Object.assign(ui,{aiRawNotes:$('ai-raw-notes'),aiRawNoteText:$('ai-raw-note-text'),aiFilenameBlock:$('ai-filename-block'),aiFilename:$('ai-filename'),aiCharacterBlock:$('ai-character-block'),aiCharacter:$('ai-character'),aiDetailBlock:$('ai-detail-block'),aiDetail:$('ai-detail'),aiCandidates:$('ai-candidates'),aiCandidateList:$('ai-candidate-list')});
@@ -622,6 +622,22 @@
     ui.resetJob.disabled = requestPending;
     renderRecovery();
   }
+  function updateMemoryModeHint() {
+    if (!ui.memoryHint) return;
+    const hints = {
+      fast: '保留 6 块激活加速训练（峰值约 9.2–9.5GB），适合 11GB / 12GB 及以上显卡。',
+      safe: '全量梯度检查点 + 分块注意力（峰值约 7.2–7.8GB），适合 10GB 显卡；若溢出自动降级经济档。',
+      eco: '双流 8 块异步 CPU/GPU 交换 + 8-bit 优化器，并联动限制 9B 打标与生图显存至约 6.5GB，专为 8GB 家用显卡适配。'
+    };
+    ui.memoryHint.textContent = hints[ui.memory.value] || '按显卡容量控制训练、9B 打标与生图的显存预算。';
+  }
+  function recommendedOomMode(item) {
+    if ((Number(state.gpu_total_mib) > 0 && Number(state.gpu_total_mib) <= 9000) ||
+        item?.memory_mode === 'safe' || item?.memory_mode === 'eco') {
+      return 'eco';
+    }
+    return 'safe';
+  }
   function recoveryJobs() {
     return Array.isArray(state.recoverable_jobs) ? state.recoverable_jobs : [];
   }
@@ -640,7 +656,9 @@
       : item.recommended_steps || item.planned_steps || 300;
     ui.recoverySteps.value = defaultSteps;
     ui.recoveryLr.value = item.learning_rate || 0.0001;
-    ui.recoveryMemory.value = item.oom_detected ? 'safe' : (item.memory_mode || 'fast');
+    const validModes = ['fast', 'safe', 'eco'];
+    const fallbackMode = validModes.includes(item.memory_mode) ? item.memory_mode : (validModes.includes(state.recommended_memory_mode) ? state.recommended_memory_mode : 'fast');
+    ui.recoveryMemory.value = item.oom_detected ? recommendedOomMode(item) : fallbackMode;
     ui.recoveryResume.textContent = chosen ? '从检查点续跑剩余步数' : '调整参数后重试此任务';
     ui.recoveryInstall.disabled = busy() || requestPending || !chosen;
   }
@@ -648,7 +666,7 @@
     const list = recoveryJobs(), running = busy(), locked = running || requestPending;
     ui.recoveryPanel.hidden = running || !list.length;
     if (ui.recoveryPanel.hidden) return;
-    const sig = JSON.stringify(list.map(item => [item.id, item.status, item.completed_steps, item.checkpoints?.length, item.exports?.length]));
+    const sig = JSON.stringify([state.gpu_total_mib, list.map(item => [item.id, item.status, item.completed_steps, item.checkpoints?.length, item.exports?.length])]);
     const current = selectedRecoveryJob();
     if (sig !== recoverySignature || current?.id !== activeRecoveryId) {
       recoverySignature = sig;
@@ -664,7 +682,11 @@
       const ckpts = Array.isArray(active?.checkpoints) ? active.checkpoints : [];
       ui.recoveryCheckpoint.replaceChildren(
         ...(ckpts.length
-          ? ckpts.map(c => new Option(`${c.name}（第 ${c.steps ?? '?'} 步 · 保留 ${c.blocks ?? '?'} 块）`, c.name))
+          ? ckpts.map(c => new Option(
+              c.blocks_to_swap > 0
+                ? `${c.name}（第 ${c.steps ?? '?'} 步 · 保留 ${c.blocks ?? 0} 块 · 交换 ${c.blocks_to_swap} 块）`
+                : `${c.name}（第 ${c.steps ?? '?'} 步 · 保留 ${c.blocks ?? '?'} 块）`,
+              c.name))
           : [new Option('无可用检查点（将从头重试）', '')])
       );
       ui.recoveryCheckpoint.disabled = !ckpts.length || locked;
@@ -673,9 +695,10 @@
     const active = selectedRecoveryJob();
     if (!active) return;
     const ckpts = Array.isArray(active.checkpoints) ? active.checkpoints : [];
+    const oomModeLabel = recommendedOomMode(active) === 'eco' ? '经济模式（约 6.5GB）' : '低显存模式（约 7.5GB）';
     const lines = [
       `任务 ${active.id} · 触发词：${active.trigger || '未知'} · 已停在第 ${active.completed_steps}/${active.planned_steps} 步`,
-      active.oom_detected ? '诊断：日志检测到显存不足（OOM），已默认建议切换低显存模式（约 7GB）。' : `状态说明：${active.message}`,
+      active.oom_detected ? `诊断：日志检测到显存不足（OOM），已默认建议切换${oomModeLabel}。` : `状态说明：${active.message}`,
       active.has_snapshot ? '缓存状态：已保留原训练快照与缓存，可直接续跑无需重选文件夹。' :
         active.dataset_exists ? '缓存状态：无中间缓存，将从原素材文件夹重建快照。' : '注意：原素材文件夹不可用且无冻结快照。'
     ];
@@ -711,7 +734,11 @@
     if (!settingsInitialized && state.settings) {
       const savedTrigger = typeof state.settings.trigger === 'string' ? state.settings.trigger : '';
       const hasSavedTrigger = Boolean(savedTrigger.trim());
-      ui.steps.value = state.settings.steps || 300; ui.trigger.value = hasSavedTrigger ? savedTrigger : 'mystyle'; ui.memory.value = state.settings.memory_mode || 'fast';
+      const validModes = ['fast', 'safe', 'eco'];
+      const defaultMode = validModes.includes(state.recommended_memory_mode) ? state.recommended_memory_mode : 'fast';
+      ui.steps.value = state.settings.steps || 300; ui.trigger.value = hasSavedTrigger ? savedTrigger : 'mystyle';
+      ui.memory.value = validModes.includes(state.settings.memory_mode) ? state.settings.memory_mode : defaultMode;
+      updateMemoryModeHint();
       ui.requireReviewed.checked = state.settings.require_reviewed !== false;
       ui.reviewQuality.value = state.settings.review_quality === 'fast' ? 'fast' : 'detailed';
       ui.captionModel.value = ['qwen3vl8b','qwen35_9b','legacy2b'].includes(state.settings.caption_model) ? state.settings.caption_model : 'qwen35_9b';
@@ -723,7 +750,13 @@
       modeRates[lastTrainingMode] = Number(ui.learningRate.value);
       settingsInitialized = true; if (!hasSavedTrigger) applyParentTrigger();
     }
-    else if ((datasetChanged || datasetOpened || nativeFolderCompleted) && state.settings?.trigger && !isContinuing()) ui.trigger.value = state.settings.trigger;
+    else {
+      if ((datasetChanged || datasetOpened || nativeFolderCompleted) && state.settings?.trigger && !isContinuing()) ui.trigger.value = state.settings.trigger;
+      if (!busy() && !requestPending && document.activeElement !== ui.memory && ['fast','safe','eco'].includes(state.settings?.memory_mode) && ui.memory.value !== state.settings.memory_mode) {
+        ui.memory.value = state.settings.memory_mode;
+        updateMemoryModeHint();
+      }
+    }
     if (datasetOpened || nativeFolderCompleted) { pathDirty = false; ui.folder.value = nextPath; }
     else if (!pathDirty && document.activeElement !== ui.folder && !requestPending) ui.folder.value = nextPath;
     const recents = Array.isArray(state.datasets) ? state.datasets : [];
@@ -893,6 +926,25 @@
   }
   ui.aiAll.addEventListener('click',() => requestAIReview('all'));
   ui.aiSelected.addEventListener('click',() => requestAIReview('selected'));
+  ui.memory.addEventListener('change', () => {
+    updateMemoryModeHint();
+    if (state.settings) state.settings.memory_mode = ui.memory.value;
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({type:'anima-memory-mode', memory_mode: ui.memory.value}, 'http://127.0.0.1:8180');
+      }
+    } catch {}
+    api('/api/settings', {memory_mode: ui.memory.value}).catch(() => {});
+  });
+  window.addEventListener('message', event => {
+    if (!['http://127.0.0.1:8180', 'http://localhost:8180'].includes(event.origin)) return;
+    const msg = event.data;
+    if (msg && msg.type === 'anima-memory-mode' && ['fast','safe','eco'].includes(msg.memory_mode)) {
+      if (state.settings) state.settings.memory_mode = msg.memory_mode;
+      ui.memory.value = msg.memory_mode;
+      updateMemoryModeHint();
+    }
+  });
   ui.requireReviewed.addEventListener('change',renderControls);
   ui.reviewQuality.addEventListener('change',renderControls);
   ui.captionModel.addEventListener('change',()=>{renderControls();toast('模型选择将在下一次生成或复核时使用；当前训练描述保持原样');});
@@ -948,9 +1000,14 @@
       refreshLoras();
     }
   });
-  ui.recoveryLoadDataset.addEventListener('click',() => {
+  ui.recoveryLoadDataset.addEventListener('click',async () => {
     const item = selectedRecoveryJob(); if (!item) return;
-    action('/api/recover-job',{action:'load_dataset',job_id:item.id},'已载入原素材目录与参数');
+    if (await action('/api/recover-job',{action:'load_dataset',job_id:item.id},'已载入原素材目录与参数')) {
+      if (['fast','safe','eco'].includes(state.settings?.memory_mode)) {
+        ui.memory.value = state.settings.memory_mode;
+        updateMemoryModeHint();
+      }
+    }
   });
   ui.recoveryDismiss.addEventListener('click',() => {
     const item = selectedRecoveryJob(); if (!item) return;

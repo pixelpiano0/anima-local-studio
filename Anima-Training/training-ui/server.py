@@ -34,7 +34,8 @@ from lora_inspection import inspect_lora, list_loras, resolve_lora
 from caption_profiles import get_review_profile
 from filename_tags import build_filename_tag_context
 from caption_guard import GUARD_VERSION, assess_caption, admission_for_caption, validate_guard, evidence_is_valid
-from training_engine import (BAD_LOSS, OOM_PATTERN, find_job_checkpoints,
+from training_engine import (BAD_LOSS, MEMORY_MODES, OOM_PATTERN, default_memory_mode,
+                             find_job_checkpoints, gpu_memory_info_mib,
                              install_recovery_checkpoint)
 
 HYBRID_FIELDS = ("hybrid_version", "filename_tags_confirmed", "source_tag_decisions", "visual_tag_candidates", "character_tags", "detail_phrases",
@@ -233,17 +234,26 @@ class AppState:
     def __init__(self):
         self.lock = threading.RLock()
         self.token = secrets.token_urlsafe(32)
+        _, self.gpu_total_mib = gpu_memory_info_mib()
+        self.recommended_memory_mode = default_memory_mode(self.gpu_total_mib)
         self.config = read_json(APP / "config.json", {})
-        self.settings = {"steps": 300, "trigger": "mystyle", "memory_mode": "fast", "require_reviewed": False,
+        saved_settings = self.config.get("settings", {})
+        if not isinstance(saved_settings, dict):
+            saved_settings = {}
+        self.settings = {"steps": 300, "trigger": "mystyle", "memory_mode": self.recommended_memory_mode,
+                         "require_reviewed": False,
                          "training_mode": "new", "resume_lora": "", "learning_rate": 0.0001,
                          "review_quality": "detailed", "use_filename_tags": True, "caption_model": "qwen35_9b"}
-        self.settings.update(self.config.get("settings", {}))
+        self.settings.update(saved_settings)
+        if self.settings.get("memory_mode") not in MEMORY_MODES:
+            self.settings["memory_mode"] = self.recommended_memory_mode
         if self.settings.get("review_quality") not in {"fast", "detailed"}:
             self.settings["review_quality"] = "detailed"
         if type(self.settings.get("use_filename_tags")) is not bool:
             self.settings["use_filename_tags"] = True
         if self.settings.get("caption_model") not in CAPTION_MODELS:
             self.settings["caption_model"] = "qwen35_9b"
+        self._config_mtime_ns = (APP / "config.json").stat().st_mtime_ns if (APP / "config.json").is_file() else None
         self.dataset = None
         self.images = {}
         self.revision = 0
@@ -265,8 +275,70 @@ class AppState:
         # Reopening the UI never starts a job or silently selects an old dataset.
 
     def save_config(self):
-        atomic_json(APP / "config.json", {"settings": self.settings, "recent": self.recent,
-                                          "dataset_meta": self.dataset_meta})
+        cfg_path = APP / "config.json"
+        atomic_json(cfg_path, {"settings": self.settings, "recent": self.recent,
+                               "dataset_meta": self.dataset_meta})
+        try:
+            self._config_mtime_ns = cfg_path.stat().st_mtime_ns
+        except OSError:
+            pass
+
+    def _sync_external_config(self):
+        cfg_path = APP / "config.json"
+        try:
+            if not cfg_path.is_file():
+                return
+            mtime_ns = cfg_path.stat().st_mtime_ns
+            if mtime_ns == self._config_mtime_ns:
+                return
+            raw = read_json(cfg_path, {})
+            self._config_mtime_ns = mtime_ns
+            ext_mode = (raw.get("settings") or {}).get("memory_mode") if isinstance(raw, dict) else None
+            if ext_mode in MEMORY_MODES:
+                self.settings["memory_mode"] = ext_mode
+        except OSError:
+            pass
+
+    def update_settings(self, data):
+        mode_changed = None
+        if "memory_mode" in data:
+            mode = data.get("memory_mode")
+            if mode not in MEMORY_MODES:
+                raise ValueError("请选择有效的显存模式。")
+            self.settings["memory_mode"] = mode
+            mode_changed = mode
+        if "caption_model" in data:
+            model = data.get("caption_model")
+            if model not in CAPTION_MODELS:
+                raise ValueError("请选择有效的描述模型。")
+            self.settings["caption_model"] = model
+        if "review_quality" in data:
+            quality = data.get("review_quality")
+            if quality not in {"fast", "detailed"}:
+                raise ValueError("请选择有效的描述模式。")
+            self.settings["review_quality"] = quality
+        if "use_filename_tags" in data:
+            flag = data.get("use_filename_tags")
+            if type(flag) is not bool:
+                raise ValueError("文件名标签开关必须为布尔值。")
+            self.settings["use_filename_tags"] = flag
+        self.save_config()
+        if mode_changed is not None:
+            def _notify_comfy(m):
+                try:
+                    from urllib.request import Request, urlopen
+                    req = Request(
+                        "http://127.0.0.1:8188/anima/vram_mode",
+                        data=json.dumps({"memory_mode": m}).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urlopen(req, timeout=1.0) as resp:
+                        resp.read()
+                except Exception:
+                    pass
+            threading.Thread(target=_notify_comfy, args=(mode_changed,), daemon=True).start()
+        return {"ok": True, "settings": dict(self.settings)}
 
     def save_reviews(self):
         atomic_json(APP / "image-reviews.json", self.reviews)
@@ -426,7 +498,7 @@ class AppState:
             return
         job_keys = ("status", "progress", "message", "log_tail", "output", "workflow", "workflow_name",
                     "processed", "training_mode", "parent_lora", "added_steps", "cumulative_steps",
-                    "provenance", "trainer_pid") + REVIEW_METRICS
+                    "provenance", "trainer_pid", "retained_blocks", "blocks_to_swap", "optimizer_type") + REVIEW_METRICS
         if self.external_job_id:
             job_dir = jobs_root / self.external_job_id
             worker_state = read_json(job_dir / "status.json", {})
@@ -599,7 +671,11 @@ class AppState:
             recommended_steps = max(1, int(planned) - int(latest_steps)) if checkpoints and latest_steps < int(planned) else int(planned)
             tail = status_data.get("log_tail") or self._job_log_tail(d, 15)
             tail_text = "\n".join(str(x) for x in tail)
-            oom = bool(status_data.get("oom_detected") or OOM_PATTERN.search(tail_text))
+            attempt_results = sorted(d.glob("blocks_*/result.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True)
+            latest_attempt_oom = bool(status == "failed" and attempt_results and read_json(attempt_results[0], {}).get("oom"))
+            oom = bool(status_data.get("oom_detected") or latest_attempt_oom or OOM_PATTERN.search(tail_text))
+            raw_mode = training.get("memory_mode", request.get("memory_mode", self.recommended_memory_mode))
+            saved_mode = raw_mode if raw_mode in MEMORY_MODES else self.recommended_memory_mode
             exports = read_json(d / "recovery_exports.json", [])
             items.append({
                 "id": d.name,
@@ -614,9 +690,11 @@ class AppState:
                 "planned_steps": int(planned),
                 "completed_steps": int(completed),
                 "learning_rate": training.get("learning_rate", request.get("learning_rate", 0.0001)),
-                "memory_mode": training.get("memory_mode", request.get("memory_mode", "fast")),
+                "memory_mode": saved_mode,
                 "oom_detected": oom,
-                "checkpoints": [{"name": c["name"], "steps": c["steps"], "blocks": c["blocks"], "size": c["size"]} for c in checkpoints[:12]],
+                "checkpoints": [{"name": c["name"], "steps": c["steps"], "blocks": c["blocks"],
+                                 "blocks_to_swap": c.get("blocks_to_swap", 0), "size": c["size"]}
+                                for c in checkpoints[:12]],
                 "recommended_steps": recommended_steps,
                 "exports": exports if isinstance(exports, list) else [],
                 "log_tail": tail[-15:] if isinstance(tail, list) else [],
@@ -742,6 +820,7 @@ class AppState:
 
     def state(self):
         with self.lock:
+            self._sync_external_config()
             self._sync_external_job()
             dataset = None
             if self.dataset:
@@ -761,6 +840,8 @@ class AppState:
             # JSON roundtrip prevents a response being mutated by the monitor.
             return json.loads(json.dumps({"dataset": dataset, "datasets": recent,
                                           "settings": self.settings, "job": self.job,
+                                          "gpu_total_mib": self.gpu_total_mib,
+                                          "recommended_memory_mode": self.recommended_memory_mode,
                                           "recoverable_jobs": self.recoverable_jobs(),
                                           "loras": self.available_loras(), "proposal_action": self.proposal_action,
                                           "caption_guard_version": GUARD_VERSION,
@@ -1260,7 +1341,7 @@ class AppState:
         if not 1 <= steps <= 1000000:
             raise ValueError("训练步数须在 1–1000000 之间。")
         memory_mode = data.get("memory_mode", self.settings["memory_mode"])
-        if memory_mode not in {"fast", "safe"}:
+        if memory_mode not in MEMORY_MODES:
             raise ValueError("请选择有效的显存模式。")
         training_mode, resume_name, source_path, parent = "new", "", None, None
         learning_rate = 0.0001
@@ -1366,7 +1447,8 @@ class AppState:
                         if self.job["type"] in {"caption", "ai_review"}:
                             self.collect_ai_results(job_dir, applied_ai)
                         for key in ("status", "progress", "message", "log_tail", "output", "workflow", "workflow_name", "processed",
-                                    "training_mode", "parent_lora", "added_steps", "cumulative_steps", "provenance") + REVIEW_METRICS:
+                                    "training_mode", "parent_lora", "added_steps", "cumulative_steps", "provenance",
+                                    "retained_blocks", "blocks_to_swap", "optimizer_type") + REVIEW_METRICS:
                             if key in worker_state:
                                 if key == "status" and worker_state[key] in TERMINAL:
                                     continue
@@ -1384,7 +1466,8 @@ class AppState:
                     self.job.update(status="cancelled", message="任务已停止。已保存的描述和日志会保留。")
                 else:
                     self.job.update({k: final[k] for k in ("status", "progress", "message", "log_tail", "output", "workflow", "workflow_name", "processed",
-                                                         "training_mode", "parent_lora", "added_steps", "cumulative_steps", "provenance") + REVIEW_METRICS if k in final})
+                                                         "training_mode", "parent_lora", "added_steps", "cumulative_steps", "provenance",
+                                                         "retained_blocks", "blocks_to_swap", "optimizer_type") + REVIEW_METRICS if k in final})
                     if code != 0 or self.job["status"] not in TERMINAL:
                         tail = (job_dir / "worker.log").read_text(encoding="utf-8", errors="replace").splitlines()[-20:]
                         self.job.update(status="failed", message="任务未能完成，请查看下方日志。", log_tail=tail)
@@ -1475,10 +1558,11 @@ class AppState:
                 raise ValueError("原素材文件夹已不存在，请手动重新选择文件夹。")
             self.scan_dataset(dataset_path)
             for key in ("trigger", "steps", "learning_rate", "memory_mode"):
-                if key in old_tr:
-                    self.settings[key] = old_tr[key]
-                elif key in old_req:
-                    self.settings[key] = old_req[key]
+                val = old_tr[key] if key in old_tr else old_req.get(key)
+                if val is not None:
+                    if key == "memory_mode" and val not in MEMORY_MODES:
+                        continue
+                    self.settings[key] = val
             self.save_config()
             return None
         if action == "install_checkpoint":
@@ -1510,9 +1594,11 @@ class AppState:
                 raise ValueError("学习率请填写有效数字。")
             if not math.isfinite(learning_rate) or not 0.0000001 <= learning_rate <= 0.001:
                 raise ValueError("学习率须在 0.0000001–0.001 之间。")
-            memory_mode = data.get("memory_mode", old_tr.get("memory_mode", old_req.get("memory_mode", "fast")))
-            if memory_mode not in {"fast", "safe"}:
+            memory_mode = data.get("memory_mode", old_tr.get("memory_mode", old_req.get("memory_mode", self.recommended_memory_mode)))
+            if memory_mode not in MEMORY_MODES:
                 raise ValueError("请选择有效的显存模式。")
+            self.settings["memory_mode"] = memory_mode
+            self.save_config()
             checkpoint = str(data.get("checkpoint") or "")
             new_job_id = self.new_job("train")
             job_dir = APP / "jobs" / new_job_id
@@ -1638,7 +1724,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"error": str(error)}, 400)
 
     def do_POST(self):
-        if not self.trusted_host() or self.headers.get("X-API-Token") != STATE.token:
+        request_token = self.headers.get("X-API-Token") or self.headers.get("X-Anima-Token")
+        if not self.trusted_host() or request_token != STATE.token:
             return self.json({"error": "请求验证失败，请刷新界面重试。"}, 403)
         origin = self.headers.get("Origin")
         if origin and origin not in {f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"}:
@@ -1677,6 +1764,8 @@ class Handler(BaseHTTPRequestHandler):
                     STATE.cancel(include_external=True)
                 elif route == "/api/reset-job":
                     STATE.reset_job()
+                elif route == "/api/settings":
+                    return self.json(STATE.update_settings(data))
                 elif route == "/api/recover-job":
                     extra = STATE.recover_job(data)
                     if extra:

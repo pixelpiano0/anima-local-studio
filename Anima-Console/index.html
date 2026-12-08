@@ -135,6 +135,28 @@
       font-size: 12px;
       font-variant-numeric: tabular-nums;
     }
+    .pill.eco {
+      background: var(--accent-soft);
+      border-color: #b7d7c2;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .mode-select {
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bar);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-select.eco {
+      background: var(--accent-soft);
+      border-color: #b7d7c2;
+      color: var(--accent);
+    }
     .btn {
       height: 28px;
       padding: 0 10px;
@@ -255,6 +277,11 @@
 
       <div class="actions">
         <span class="pill" id="gpuPill" title="显卡显存占用">显存 --</span>
+        <select class="mode-select" id="modeSelect" aria-label="全局显存模式切换" title="全局切换显存模式（标准高显存与 6.5G 经济模式共存，随时灵活切换，联动训练、9B 打标、翻译与生图）">
+          <option value="fast">显存档：标准 9.5G</option>
+          <option value="safe">显存档：低显存 7.5G</option>
+          <option value="eco">显存档：经济 6.5G (8G卡)</option>
+        </select>
         <button class="btn" id="freeVramBtn" type="button" hidden title="通知 ComfyUI 卸载缓存模型以腾出显存给训练">释放显存</button>
         <button class="btn primary" id="toggleSvcBtn" type="button">启动</button>
         <button class="btn" id="reloadFrameBtn" type="button" title="仅重新加载当前页视图">刷新视图</button>
@@ -289,12 +316,15 @@
         manuallyStopped: {},
         loadedSrc: {},
         gpu: null,
+        memoryMode: "fast",
+        ecoActive: false,
         bannerTimer: null,
       };
 
       const tabsEl = document.getElementById("tabs");
       const stageEl = document.getElementById("stage");
       const gpuPillEl = document.getElementById("gpuPill");
+      const modeSelectEl = document.getElementById("modeSelect");
       const freeVramBtn = document.getElementById("freeVramBtn");
       const toggleSvcBtn = document.getElementById("toggleSvcBtn");
       const reloadFrameBtn = document.getElementById("reloadFrameBtn");
@@ -446,14 +476,28 @@
         const comfyOnline = !!state.services.comfyui?.online;
         freeVramBtn.hidden = !comfyOnline;
 
+        const isEco = Boolean(state.ecoActive || state.memoryMode === "eco");
+        const ecoSuffix = isEco ? " · 6.5G 经济" : "";
+        const ecoTip = "当前已启用 6.5GB 经济模式（适配 8G 显卡）";
+        gpuPillEl.classList.toggle("eco", isEco);
+        if (modeSelectEl && document.activeElement !== modeSelectEl && !modeSelectEl.disabled) {
+          if (["fast", "safe", "eco"].includes(state.memoryMode)) {
+            modeSelectEl.value = state.memoryMode;
+          }
+        }
+        if (modeSelectEl) {
+          modeSelectEl.classList.toggle("eco", isEco);
+        }
         if (state.gpu) {
           const usedGb = (state.gpu.used_mb / 1024).toFixed(1);
           const totalGb = (state.gpu.total_mb / 1024).toFixed(1);
-          gpuPillEl.textContent = `显存 ${usedGb} / ${totalGb} GB`;
-          gpuPillEl.title = `${state.gpu.name} · GPU 利用率 ${state.gpu.util_pct}%`;
+          gpuPillEl.textContent = `显存 ${usedGb} / ${totalGb} GB${ecoSuffix}`;
+          gpuPillEl.title = isEco
+            ? `${state.gpu.name} · GPU 利用率 ${state.gpu.util_pct}% · ${ecoTip}`
+            : `${state.gpu.name} · GPU 利用率 ${state.gpu.util_pct}%`;
         } else {
-          gpuPillEl.textContent = "显存 --";
-          gpuPillEl.title = "未能读取 nvidia-smi";
+          gpuPillEl.textContent = `显存 --${ecoSuffix}`;
+          gpuPillEl.title = isEco ? ecoTip : "未能读取 nvidia-smi";
         }
       }
 
@@ -467,6 +511,8 @@
               if (s.online) delete state.manuallyStopped[s.id];
             }
             state.gpu = data.gpu || null;
+            state.memoryMode = data.memory_mode || "fast";
+            state.ecoActive = Boolean(data.eco_active || data.memory_mode === "eco");
             render();
             return data;
           }
@@ -538,11 +584,80 @@
         window.open(active.url, "_blank", "noopener");
       });
 
+      let modeSwitchSeq = 0;
+      modeSelectEl.addEventListener("change", async () => {
+        const nextMode = modeSelectEl.value;
+        const prevMode = state.memoryMode;
+        const prevEco = state.ecoActive;
+        const mySeq = ++modeSwitchSeq;
+
+        // 0ms optimistic UI update: flip top-bar pill & sync training iframe immediately with zero freeze
+        state.memoryMode = nextMode;
+        state.ecoActive = nextMode === "eco";
+        render();
+        try {
+          dom.iframes.training?.contentWindow?.postMessage(
+            { type: "anima-memory-mode", memory_mode: nextMode },
+            "http://127.0.0.1:8189"
+          );
+        } catch {}
+
+        try {
+          const res = await apiPost("/api/memory-mode", { memory_mode: nextMode });
+          if (mySeq !== modeSwitchSeq) return;
+          state.memoryMode = res.memory_mode || nextMode;
+          state.ecoActive = state.memoryMode === "eco";
+          if (res.status?.services) {
+            for (const s of res.status.services) state.services[s.id] = s;
+          }
+          if (res.status?.gpu) state.gpu = res.status.gpu;
+          if (res.comfy_reloading_async) {
+            // Instant loading placeholder if a legacy ComfyUI process needs a one-time background upgrade
+            if (state.services.comfyui) state.services.comfyui.online = false;
+            state.starting.comfyui = true;
+            render();
+            const pollUntilReady = async () => {
+              for (let i = 0; i < 40; i++) {
+                await new Promise(r => setTimeout(r, 450));
+                const d = await refreshStatus();
+                if (d?.services?.find(s => s.id === "comfyui")?.online) break;
+              }
+              delete state.starting.comfyui;
+              render();
+            };
+            pollUntilReady();
+          }
+          showBanner(res.message || "显存模式已切换。", false, 4200);
+          render();
+        } catch (err) {
+          if (mySeq !== modeSwitchSeq) return;
+          state.memoryMode = prevMode;
+          state.ecoActive = prevEco;
+          modeSelectEl.value = prevMode;
+          showBanner(`切换显存模式失败：${err.message}`, true, 6500);
+          render();
+        }
+      });
+
+      window.addEventListener("message", (event) => {
+        if (!["http://127.0.0.1:8189", "http://localhost:8189"].includes(event.origin)) return;
+        const msg = event.data;
+        if (msg && msg.type === "anima-memory-mode" && ["fast", "safe", "eco"].includes(msg.memory_mode)) {
+          state.memoryMode = msg.memory_mode;
+          state.ecoActive = msg.memory_mode === "eco";
+          render();
+        }
+      });
+
       freeVramBtn.addEventListener("click", async () => {
         freeVramBtn.disabled = true;
         try {
           const res = await apiPost("/api/comfy/free", {});
           if (res.status?.gpu) state.gpu = res.status.gpu;
+          if (res.status?.memory_mode) state.memoryMode = res.status.memory_mode;
+          if (res.status && ("eco_active" in res.status || "memory_mode" in res.status)) {
+            state.ecoActive = Boolean(res.status.eco_active || res.status.memory_mode === "eco");
+          }
           showBanner(res.message || "已请求释放 ComfyUI 显存。", false, 4500);
           render();
         } catch (err) {

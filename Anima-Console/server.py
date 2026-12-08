@@ -19,6 +19,7 @@ import urllib.request
 CONSOLE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = CONSOLE_DIR.parent
 TRAINING_DIR = PROJECT_DIR / "Anima-Training"
+TRAINING_CONFIG_PATH = TRAINING_DIR / "training-ui" / "config.json"
 COMFY_DIR = PROJECT_DIR / "ComfyUI-Local"
 INDEX_PATH = CONSOLE_DIR / "index.html"
 SERVER_INFO_PATH = CONSOLE_DIR / "server-info.json"
@@ -27,6 +28,9 @@ LOGS_DIR = CONSOLE_DIR / "logs"
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8180
 API_TOKEN = secrets.token_urlsafe(24)
+
+VALID_MEMORY_MODES = ("fast", "safe", "eco")
+ECO_VRAM_THRESHOLD_MB = 8704
 
 ACTIVE_TRAINING_STATUSES = {
     "queued",
@@ -253,11 +257,159 @@ def _get_service_status(sid: str) -> dict[str, Any]:
     }
 
 
+def _get_memory_mode_info(gpu_info: dict[str, Any] | None) -> dict[str, Any]:
+    saved_mode = ""
+    try:
+        if TRAINING_CONFIG_PATH.is_file():
+            raw = json.loads(TRAINING_CONFIG_PATH.read_text(encoding="utf-8-sig"))
+            if isinstance(raw, dict):
+                settings = raw.get("settings")
+                if isinstance(settings, dict):
+                    cand = str(settings.get("memory_mode") or "").strip().lower()
+                    if cand in VALID_MEMORY_MODES:
+                        saved_mode = cand
+    except (OSError, ValueError, TypeError):
+        saved_mode = ""
+
+    env_mode = str(os.environ.get("ANIMA_MEMORY_MODE") or "").strip().lower()
+    if env_mode in VALID_MEMORY_MODES:
+        saved_mode = env_mode
+
+    total_mb = 0
+    if isinstance(gpu_info, dict) and gpu_info.get("total_mb"):
+        try:
+            total_mb = int(gpu_info["total_mb"])
+        except (ValueError, TypeError):
+            total_mb = 0
+
+    is_8gb_gpu = 0 < total_mb <= ECO_VRAM_THRESHOLD_MB
+    mode = saved_mode if saved_mode else ("eco" if is_8gb_gpu else "fast")
+    eco_active = mode == "eco"
+    comfy_eco_running = None
+    try:
+        comfy_startup = COMFY_DIR / "logs" / "last-startup.json"
+        if comfy_startup.is_file():
+            st_raw = json.loads(comfy_startup.read_text(encoding="utf-8-sig"))
+            if isinstance(st_raw, dict) and "eco_mode" in st_raw:
+                comfy_eco_running = bool(st_raw.get("eco_mode"))
+    except (OSError, ValueError, TypeError):
+        comfy_eco_running = None
+    return {
+        "memory_mode": mode,
+        "eco_active": eco_active,
+        "recommended_memory_mode": "eco" if is_8gb_gpu else "fast",
+        "comfy_eco_running": comfy_eco_running,
+    }
+
+
+def set_memory_mode(mode: str) -> tuple[int, dict[str, Any]]:
+    clean = str(mode or "").strip().lower()
+    if clean not in VALID_MEMORY_MODES:
+        return HTTPStatus.BAD_REQUEST, {
+            "ok": False,
+            "error": "无效的显存模式，仅支持 fast / safe / eco。",
+        }
+    TRAINING_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    data: dict[str, Any] = {}
+    try:
+        if TRAINING_CONFIG_PATH.is_file():
+            loaded = json.loads(TRAINING_CONFIG_PATH.read_text(encoding="utf-8-sig"))
+            if isinstance(loaded, dict):
+                data = loaded
+    except (OSError, ValueError, TypeError):
+        data = {}
+    settings = data.get("settings")
+    if not isinstance(settings, dict):
+        settings = {}
+    settings["memory_mode"] = clean
+    data["settings"] = settings
+    tmp_path = TRAINING_CONFIG_PATH.with_name(f"config.json.{secrets.token_hex(6)}.tmp")
+    try:
+        tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp_path, TRAINING_CONFIG_PATH)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    mode_labels = {
+        "fast": "标准高显存档（约 9.5GB）",
+        "safe": "低显存保护档（约 7.5GB）",
+        "eco": "6.5GB 经济模式（8G 显卡适配）",
+    }
+    comfy_hot_switched = False
+    comfy_reloading_async = False
+    comfy_note = ""
+    comfy_online, _ = _check_service_health(SERVICES["comfyui"])
+    if comfy_online:
+        # 1. Fast path (<20ms, zero restart, zero canvas reset): runtime hot-switch bridge inside ComfyUI
+        ok_bridge, bridge_res = _http_json(
+            "http://127.0.0.1:8188/anima/vram_mode",
+            method="POST",
+            payload={"memory_mode": clean},
+            timeout=1.5,
+        )
+        if ok_bridge and isinstance(bridge_res, dict) and bridge_res.get("ok"):
+            comfy_hot_switched = True
+            _update_comfy_startup_mode(clean)
+            comfy_note = "；ComfyUI 生图显存策略已毫秒级无感热切换（无需重启画布）"
+        else:
+            # 2. Fallback only when an older pre-bridge ComfyUI process is running:
+            # reload asynchronously in background so HTTP response returns in <20ms with zero UI freeze!
+            current_info = _get_memory_mode_info(_query_gpu())
+            want_eco = clean == "eco"
+            need_reload = (
+                current_info.get("comfy_eco_running") is None
+                or bool(current_info["comfy_eco_running"]) != want_eco
+            )
+            if need_reload:
+                busy, _ = _check_comfy_busy()
+                if busy:
+                    comfy_note = "；ComfyUI 当前正在生图，将在生图结束重启后装载零重启热切模块"
+                else:
+                    comfy_reloading_async = True
+                    comfy_note = "；正在后台首次升级 ComfyUI 热切桥接（完成后后续切换均为毫秒级零重启）"
+
+                    def _bg_reload() -> None:
+                        stop_code, _ = stop_service("comfyui")
+                        if stop_code == HTTPStatus.OK:
+                            start_service("comfyui")
+
+                    threading.Thread(target=_bg_reload, daemon=True).start()
+
+    return HTTPStatus.OK, {
+        "ok": True,
+        "memory_mode": clean,
+        "eco_active": clean == "eco",
+        "comfy_hot_switched": comfy_hot_switched,
+        "comfy_restarted": False,
+        "comfy_reloading_async": comfy_reloading_async,
+        "message": f"已切换至 {mode_labels[clean]}，训练、9B 打标与词库翻译立即同步{comfy_note}。",
+    }
+
+
+def _update_comfy_startup_mode(mode: str) -> None:
+    comfy_startup = COMFY_DIR / "logs" / "last-startup.json"
+    try:
+        if not comfy_startup.is_file():
+            return
+        st_raw = json.loads(comfy_startup.read_text(encoding="utf-8-sig"))
+        if not isinstance(st_raw, dict):
+            return
+        st_raw["memory_mode"] = mode
+        st_raw["eco_mode"] = mode == "eco"
+        comfy_startup.write_text(json.dumps(st_raw, ensure_ascii=False, indent=2), encoding="utf-8")
+    except (OSError, ValueError, TypeError):
+        pass
+
+
 def _collect_all_status() -> dict[str, Any]:
+    gpu_info = _query_gpu()
+    mem_info = _get_memory_mode_info(gpu_info)
     return {
         "ok": True,
         "services": [_get_service_status(sid) for sid in SERVICE_ORDER],
-        "gpu": _query_gpu(),
+        "gpu": gpu_info,
+        "memory_mode": mem_info["memory_mode"],
+        "eco_active": mem_info["eco_active"],
         "timestamp": int(time.time()),
     }
 
@@ -622,6 +774,10 @@ def _make_handler(port: int):
                 return
             if path == "/api/comfy/free":
                 status, payload = free_comfy_vram()
+                self._send_json(status, payload)
+                return
+            if path == "/api/memory-mode":
+                status, payload = set_memory_mode(str(body.get("memory_mode", "")))
                 self._send_json(status, payload)
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})

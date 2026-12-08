@@ -39,6 +39,7 @@ from worker import StatusWriter, load_tagger
 
 WORKER_VERSION = "blind-caption-proposals-v1"
 VRAM_TARGET_MB = 10240
+ECO_VRAM_TARGET_MB = 6656
 CAPTION_MODELS = {"qwen3vl8b", "qwen35_9b", "legacy2b"}
 BLIND_SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -575,11 +576,25 @@ def nvidia_vram_sample():
     return {"used_mb": values[0], "total_mb": values[1]}
 
 
+def _resolve_vram_target_mb(request, session=None):
+    plan = getattr(session, "runtime_plan", None) if session is not None else None
+    if isinstance(plan, dict):
+        return ECO_VRAM_TARGET_MB if plan.get("eco_active") else VRAM_TARGET_MB
+    explicit_mode = request.get("memory_mode") if isinstance(request, dict) else None
+    try:
+        adapter = _load_adapter()
+        resolved = adapter.resolve_memory_mode(explicit_mode)
+    except Exception:
+        resolved = explicit_mode.strip().lower() if isinstance(explicit_mode, str) else ""
+    return ECO_VRAM_TARGET_MB if resolved == "eco" else VRAM_TARGET_MB
+
+
 class VramMonitor:
     """A bounded sampler. Missing NVIDIA tools never fail caption generation."""
-    def __init__(self, sampler=None, interval=.75, on_sample=None):
+    def __init__(self, sampler=None, interval=.75, on_sample=None, target_mb=VRAM_TARGET_MB):
         self.sampler = nvidia_vram_sample if sampler is None else sampler
         self.interval, self.on_sample = interval, on_sample
+        self.target_mb = int(target_mb)
         if type(interval) not in (float, int) or not math.isfinite(interval) or not .01 <= interval <= 10:
             raise ValueError("显存采样间隔无效")
         self.stop = threading.Event()
@@ -588,11 +603,15 @@ class VramMonitor:
         self.current = self.total = self.peak = self.image_peak = self.image_start = None
         self.closed, self.permanently_unavailable = False, sampler is False
 
+    def set_target_mb(self, target_mb):
+        with self.lock:
+            self.target_mb = int(target_mb)
+
     def snapshot(self):
         with self.lock:
             values = {"vram_metrics_available": self.available,
                       "vram_metrics_status": "available" if self.available else "disabled" if self.sampler is False else "unavailable",
-                      "vram_metrics_error": self.error, "vram_target_mb": VRAM_TARGET_MB,
+                      "vram_metrics_error": self.error, "vram_target_mb": self.target_mb,
                       "vram_sampling_scope": "whole_gpu", "vram_sample_interval_seconds": self.interval}
             if self.current is not None:
                 values.update(current_vram_mb=self.current, peak_vram_mb=self.peak, total_vram_mb=self.total,
@@ -657,7 +676,11 @@ def open_provider(request, report):
     key = request.get("caption_model", "legacy2b")
     if key != "legacy2b":
         adapter = _load_adapter()
-        with adapter.model_session(key, own_job_id=request.get("job_id", request.get("id"))) as infer:
+        with adapter.model_session(
+            key,
+            own_job_id=request.get("job_id", request.get("id")),
+            memory_mode=request.get("memory_mode"),
+        ) as infer:
             yield infer
         return
     loading_started = time.perf_counter()
@@ -757,7 +780,13 @@ def review_images(request, report, provider_factory=None, tagger_loader=None, re
     def locked_report(**event):
         with report_lock:
             report(**event)
-    with VramMonitor(resource_sampler, sample_interval, on_sample=lambda event: locked_report(**event)) as resources:
+    initial_target_mb = _resolve_vram_target_mb(request)
+    with VramMonitor(
+        resource_sampler,
+        sample_interval,
+        on_sample=lambda event: locked_report(**event),
+        target_mb=initial_target_mb,
+    ) as resources:
         return _review_images(request, locked_report, provider_factory, tagger_loader, resources)
 
 
@@ -790,6 +819,8 @@ def _review_images(request, report, provider_factory, tagger_loader, resources):
            **resources.snapshot())
     provider_factory = provider_factory or open_provider
     with provider_factory(request, report) as infer:
+        if getattr(infer, "session", None) is not None and getattr(infer.session, "runtime_plan", None) is not None:
+            resources.set_target_mb(_resolve_vram_target_mb(request, infer.session))
         for item in request["images"]:
             resources.begin_image()
             before = time.perf_counter()
@@ -827,6 +858,11 @@ def _review_images(request, report, provider_factory, tagger_loader, resources):
                     pixel_budget = metrics.get("max_pixels") if isinstance(metrics, dict) else None
                     if type(pixel_budget) is int and pixel_budget > 0:
                         result["review_max_pixels"] = pixel_budget
+                    session_obj = getattr(infer, "session", None)
+                    if session_obj is not None and getattr(session_obj, "runtime_plan", None) is not None:
+                        resources.set_target_mb(_resolve_vram_target_mb(request, session_obj))
+                    elif isinstance(metrics, dict) and "eco_active" in metrics:
+                        resources.set_target_mb(ECO_VRAM_TARGET_MB if metrics.get("eco_active") else VRAM_TARGET_MB)
                     report(model_load_seconds=result.get("model_load_seconds", 0),
                            review_max_pixels=result.get("review_max_pixels", profile["max_pixels"]), **resources.snapshot())
                     try:

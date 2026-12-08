@@ -128,7 +128,7 @@
         "text": ""
       },
       "widgets_values": [
-        "【Anima-Turbo v1.2 官方最佳食用指南】\n\n1. 裸跑甜点参数：\n   • 步数 (steps) = 8  |  CFG = 1.0\n   • 采样器 = euler / simple（喜欢柔和线条可试 euler_ancestral）\n\n2. 提示词重大变化（切勿照搬旧版）：\n   • 默认【不要写】masterpiece, best quality 或 score_9 等质量词！v1.2 已内置美学与强化学习，乱加质量词反而油腻过曝。\n   • 默认偏精细立体光影（2.5D感）；若想要传统番剧赛璐璐平涂感，在正向词开头加上：anime coloring\n   • 画师词需加 @ 前缀（例：@artist name），常规词条用小写+空格代替下划线。\n\n3. 挂载个人 LoRA 技巧：\n   • 选中上方「Lora1 / Lora2」节点，按 Ctrl + B 即可激活或关闭节点。\n   • 挂 LoRA（强度建议 0.7~0.9）会轻微扰动 8 步蒸馏轨迹，若边缘发毛，把步数从 8 调至 10~12 即可完美收敛（CFG 仍保持 1）。\n\n4. 11GB 显存推荐直出画布（64 整除）：\n   • 竖图：896 × 1344（默认）或 832 × 1216\n   • 方图：1024 × 1024\n   • 横图：1344 × 768 或 1280 × 720\n   • 右下角高清超分分支默认将直出图放大 2 倍（1792×2688）；快速刷草图时可框选右下角四个节点按 Ctrl + B 暂时跳过省显存。"
+        "【Anima-Turbo v1.2 官方最佳食用指南】\n\n1. 裸跑甜点参数：\n   • 步数 (steps) = 8  |  CFG = 1.0\n   • 采样器 = euler / simple（喜欢柔和线条可试 euler_ancestral）\n\n2. 提示词重大变化（切勿照搬旧版）：\n   • 默认【不要写】masterpiece, best quality 或 score_9 等质量词！v1.2 已内置美学与强化学习，乱加质量词反而油腻过曝。\n   • 默认偏精细立体光影（2.5D感）；若想要传统番剧赛璐璐平涂感，在正向词开头加上：anime coloring\n   • 画师词需加 @ 前缀（例：@artist name），常规词条用小写+空格代替下划线。\n\n3. 挂载个人 LoRA 技巧：\n   • 选中上方「Lora1 / Lora2」节点，按 Ctrl + B 即可激活或关闭节点。\n   • 挂 LoRA（强度建议 0.7~0.9）会轻微扰动 8 步蒸馏轨迹，若边缘发毛，把步数从 8 调至 10~12 即可完美收敛（CFG 仍保持 1）。\n\n4. 8GB / 11GB+ 显存推荐直出画布（64 整除）：\n   • 竖图：896 × 1344（默认）或 832 × 1216\n   • 方图：1024 × 1024\n   • 横图：1344 × 768 或 1280 × 720\n   • 已预启用 VAE 分块解码（VAEDecodeTiled），8GB 显卡在经济模式（~6.5GB）下也能流畅生成 896×1344 + 2x 高清放大，消除解码显存尖峰。\n   • 右下角高清超分分支默认将直出图放大 2 倍（1792×2688）；快速刷草图时可框选右下角四个节点按 Ctrl + B 暂时跳过省显存。"
       ],
       "color": "#2b3a4a",
       "bgcolor": "#1d2733"
@@ -389,15 +389,15 @@
     },
     {
       "id": 31,
-      "type": "VAEDecode",
-      "title": "VAE 解码",
+      "type": "VAEDecodeTiled",
+      "title": "VAE 分块解码",
       "pos": [
         1090,
         540
       ],
       "size": [
-        220,
-        48
+        240,
+        126
       ],
       "flags": {},
       "order": 10,
@@ -427,9 +427,14 @@
       ],
       "properties": {
         "cnr_id": "comfy-core",
-        "Node name for S&R": "VAEDecode"
+        "Node name for S&R": "VAEDecodeTiled"
       },
-      "widgets_values": []
+      "widgets_values": [
+        512,
+        64,
+        64,
+        8
+      ]
     },
     {
       "id": 32,

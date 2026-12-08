@@ -87,9 +87,10 @@ def _parse_response(raw_text, batch_len):
 
 
 class TranslatorManager:
-    def __init__(self, library, session_factory=None):
+    def __init__(self, library, session_factory=None, memory_mode=None):
         self.library = library
         self.session_factory = session_factory
+        self.memory_mode = memory_mode
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread = None
@@ -98,6 +99,10 @@ class TranslatorManager:
             "running": False,
             "stopping": False,
             "model": "",
+            "memory_mode": None,
+            "eco_active": False,
+            "gpu_layers": None,
+            "context": None,
             "done": 0,
             "total": 0,
             "translated_this_run": 0,
@@ -132,6 +137,10 @@ class TranslatorManager:
                 running=True,
                 stopping=False,
                 model="",
+                memory_mode=None,
+                eco_active=False,
+                gpu_layers=None,
+                context=None,
                 done=0,
                 total=len(pending),
                 translated_this_run=0,
@@ -177,13 +186,27 @@ class TranslatorManager:
             else:
                 adapter = _load_adapter()
                 model_key, model_label = _pick_model(adapter)
-                session = adapter.ModelSession(model_key, port=8193, thinking=False, vision_gpu=False)
+                session = adapter.ModelSession(
+                    model_key,
+                    port=8193,
+                    context=2048,
+                    thinking=False,
+                    vision_gpu=False,
+                    memory_mode=self.memory_mode,
+                )
             with self._lock:
                 self._active_session = session
                 self._state.update(model=model_label, message=f"正在加载 {model_label}…")
             session.start()
+            plan = getattr(session, "runtime_plan", None) or {}
             with self._lock:
-                self._state["message"] = f"已加载 {model_label}，开始批量翻译（0/{len(pending)}）…"
+                self._state.update(
+                    memory_mode=plan.get("memory_mode"),
+                    eco_active=bool(plan.get("eco_active", False)),
+                    gpu_layers=plan.get("gpu_layers"),
+                    context=plan.get("context", getattr(session, "context", None)),
+                    message=f"已加载 {model_label}，开始批量翻译（0/{len(pending)}）…",
+                )
 
             processed = 0
             saved_total = 0
@@ -198,6 +221,17 @@ class TranslatorManager:
                         break
                     try:
                         resp = session.infer([], prompt, max_tokens=768, json_schema=TRANSLATE_SCHEMA)
+                        metrics = resp.get("metrics") if isinstance(resp, dict) else None
+                        if isinstance(metrics, dict):
+                            with self._lock:
+                                if "memory_mode" in metrics:
+                                    self._state["memory_mode"] = metrics.get("memory_mode")
+                                if "eco_active" in metrics:
+                                    self._state["eco_active"] = bool(metrics.get("eco_active"))
+                                if "gpu_layers" in metrics:
+                                    self._state["gpu_layers"] = metrics.get("gpu_layers")
+                                if "context" in metrics:
+                                    self._state["context"] = metrics.get("context")
                         mapped = _parse_response(resp.get("text", ""), len(batch))
                         break
                     except Exception as exc:
@@ -237,7 +271,15 @@ class TranslatorManager:
                 )
         except Exception as exc:
             msg = str(exc)
-            if "gpu_busy" in msg.lower() or "busy" in msg.lower() or "active task" in msg.lower() or "2.5 gib" in msg.lower():
+            lower_msg = msg.lower()
+            if (
+                getattr(exc, "code", None) == "gpu_busy"
+                or "gpu_busy" in lower_msg
+                or "busy" in lower_msg
+                or "active task" in lower_msg
+                or "2.5 gib" in lower_msg
+                or "occupied after freeing idle comfy cache" in lower_msg
+            ):
                 friendly = "显卡正在执行训练或生图任务，本地翻译已跳过并让出显存（已翻进度已保存）。"
             else:
                 friendly = f"本地翻译中断：{msg[:220]}"
