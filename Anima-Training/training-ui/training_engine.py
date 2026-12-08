@@ -523,6 +523,18 @@ def install_result(weights_dir, name, graph, job_dir, lineage=None, workflow_nam
         staged_sidecar.unlink(missing_ok=True)
     write_json(job_dir / "installed.json", {"output": str(target), "workflow": str(workflow),
                                            "workflow_name": workflow_name})
+    # Auto-refresh Studio starter workflows so Lora1/Lora2 slots unlock immediately upon first trained LoRA!
+    try:
+        import importlib.util
+        dist_py = TRAINING_ROOT.parent / "scripts" / "workflow_distributor.py"
+        if dist_py.is_file():
+            spec = importlib.util.spec_from_file_location("anima_workflow_distributor", str(dist_py))
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                mod.sync_comfy_workflows(TRAINING_ROOT.parent, quiet=True)
+    except Exception:
+        pass
     result = {"output": str(target), "workflow": str(workflow), "workflow_name": workflow_name}
     if lineage is not None:
         result["provenance"] = str(sidecar)

@@ -709,49 +709,24 @@ def ensure_7zr(*, use_cn: bool = False) -> Path:
     raise RuntimeError(f"无法获取 7-Zip 解压组件: {last_err}")
 
 
-def seed_bundled_comfy_workflows(*, dry_run: bool = False) -> None:
-    """Auto-install bundled ComfyUI-Local/Anima-*.json workflows into ComfyUI sidebar and pin v1.2 Studio."""
-    comfy_local = PROJECT_ROOT / "ComfyUI-Local"
-    bundled = sorted(comfy_local.glob("Anima-*.json"))
-    if not bundled:
-        return
-    if dry_run:
-        names = ", ".join(p.name for p in bundled)
-        print(f"[演练预装工作流] 自动将仓库自带的 {len(bundled)} 套工作流 ({names}) 装入 ComfyUI 左侧菜单，并将 Anima-Turbo-v1.2-Studio.json 收藏置顶。\n")
-        return
+def seed_bundled_comfy_workflows(
+    *,
+    dry_run: bool = False,
+    profile_hint: str | None = None,
+    simulated_asset_ids: set[str] | None = None,
+) -> None:
+    """Distribute environment-tailored Anima Studio starter workflows into ComfyUI and pin primary Studio."""
+    script_dir = str(Path(__file__).resolve().parent)
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    import workflow_distributor
 
-    comfy_app = comfy_local / "ComfyUI_windows_portable" / "ComfyUI"
-    if not comfy_app.is_dir():
-        return
-    user_default = comfy_app / "user" / "default"
-    wf_dir = user_default / "workflows"
-    wf_dir.mkdir(parents=True, exist_ok=True)
-
-    copied = 0
-    for src in bundled:
-        dst = wf_dir / src.name
-        if not dst.is_file():
-            shutil.copy2(src, dst)
-            copied += 1
-
-    # Pin Anima-Turbo-v1.2-Studio.json to top of ComfyUI sidebar Favorites on fresh install
-    index_file = wf_dir / ".index.json"
-    if not index_file.is_file():
-        index_file.write_text(
-            json.dumps({"favorites": ["workflows/Anima-Turbo-v1.2-Studio.json"]}, ensure_ascii=False),
-            encoding="utf-8",
-        )
-
-    # Default fresh ComfyUI install to Simplified Chinese UI and skip generic SD1.5 onboarding modal
-    settings_file = user_default / "comfy.settings.json"
-    if not settings_file.is_file():
-        settings_file.write_text(
-            json.dumps({"Comfy.Locale": "zh", "Comfy.TutorialCompleted": True}, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-
-    if copied > 0:
-        print(f"[内置工作流预装] 已自动向 ComfyUI 左侧工作流菜单装入 {copied} 套自带工作流（主力置顶: Anima-Turbo-v1.2-Studio.json）。")
+    workflow_distributor.sync_comfy_workflows(
+        PROJECT_ROOT,
+        profile_hint=profile_hint,
+        dry_run=dry_run,
+        simulated_asset_ids=simulated_asset_ids,
+    )
 
 
 def install_asset(
@@ -882,7 +857,11 @@ def main() -> int:
                     mirror_mode=args.hf_mirror,
                 )
             if has_comfy:
-                seed_bundled_comfy_workflows(dry_run=True)
+                seed_bundled_comfy_workflows(
+                    dry_run=True,
+                    profile_hint=args.profile,
+                    simulated_asset_ids=set(selected_ids),
+                )
             sim_train_py = bool(args.profile and manifest["profiles"][args.profile].get("requires_training_python"))
             print_status_report(
                 manifest,
@@ -902,7 +881,7 @@ def main() -> int:
                 mirror_mode=args.hf_mirror,
                 keep_archives=args.keep_archives,
             )
-        seed_bundled_comfy_workflows(dry_run=False)
+        seed_bundled_comfy_workflows(dry_run=False, profile_hint=args.profile)
     except KeyboardInterrupt:
         print("\n[已暂停] 用户中断操作。真实下载模式下已下进度保存在 .part 文件中，下次运行自动断点续传。")
         return 130

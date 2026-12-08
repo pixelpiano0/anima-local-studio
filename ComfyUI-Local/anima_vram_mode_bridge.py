@@ -6,6 +6,7 @@ with zero ComfyUI process restart and zero canvas/workflow state loss.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import logging
 import os
@@ -49,14 +50,41 @@ def _total_vram_mib() -> int:
         return 0
 
 
-def _find_training_config() -> Path | None:
+def _find_project_root() -> Path | None:
     here = Path(__file__).resolve()
-    # custom_nodes/anima_vram_mode_bridge.py -> ComfyUI -> ComfyUI_windows_portable -> ComfyUI-Local -> repo root
+    for parent in here.parents:
+        if (parent / "scripts" / "workflow_distributor.py").is_file() or (parent / "assets.manifest.json").is_file():
+            return parent
+    return None
+
+
+def _find_training_config() -> Path | None:
+    root = _find_project_root()
+    if root is not None:
+        candidate = root / "Anima-Training" / "training-ui" / "config.json"
+        if candidate.is_file():
+            return candidate
+    here = Path(__file__).resolve()
     for parent in here.parents:
         candidate = parent / "Anima-Training" / "training-ui" / "config.json"
         if candidate.is_file():
             return candidate
     return None
+
+
+def _load_workflow_distributor():
+    root = _find_project_root()
+    if root is None:
+        return None, None
+    script_path = root / "scripts" / "workflow_distributor.py"
+    if not script_path.is_file():
+        return root, None
+    spec = importlib.util.spec_from_file_location("anima_workflow_distributor", str(script_path))
+    if spec is None or spec.loader is None:
+        return root, None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return root, mod
 
 
 def _read_initial_mode() -> str:
@@ -203,6 +231,36 @@ def _register_routes() -> None:
         )
         return web.json_response(state)
 
+    @inst.routes.get("/anima/starter_workflow")
+    async def get_anima_starter_workflow(request: web.Request) -> web.Response:
+        if not _is_loopback(request):
+            return web.json_response({"ok": False, "error": "Loopback only"}, status=403)
+        try:
+            root, wd = _load_workflow_distributor()
+            if root is None or wd is None:
+                return web.json_response({"ok": False, "error": "workflow_distributor unavailable"}, status=404)
+            bundle = wd.sync_comfy_workflows(root, quiet=True)
+            primary_fn = bundle["primary_filename"]
+            primary_wf = bundle["workflows"].get(primary_fn)
+            env = bundle["env"]
+            available_unets = [m for m in (env.get("turbo_model"), env.get("base_model")) if m]
+            return web.json_response({
+                "ok": True,
+                "profile": env.get("profile", ""),
+                "primary_filename": primary_fn,
+                "primary_path": bundle["primary_path"],
+                "variant_id": bundle["variant_id"],
+                "variant_summary": bundle["variant_summary"],
+                "has_loras": bool(env.get("has_loras")),
+                "has_upscaler": bool(env.get("upscale_model")),
+                "available_unets": available_unets,
+                "distributed_files": list(bundle["workflows"].keys()),
+                "workflow": primary_wf,
+            })
+        except Exception as exc:
+            logging.warning("[anima-vram-bridge] starter_workflow error: %s", exc)
+            return web.json_response({"ok": False, "error": str(exc)}, status=500)
+
 
 try:
     _register_routes()
@@ -218,4 +276,5 @@ except Exception as _exc:
 
 NODE_CLASS_MAPPINGS = {}
 NODE_DISPLAY_NAME_MAPPINGS = {}
+WEB_DIRECTORY = "./js"
 

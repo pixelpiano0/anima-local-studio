@@ -157,8 +157,53 @@ function Wait-ComfyReady($startedProcess, $stderrPath) {
     throw "ComfyUI has not become ready. An existing instance may still be starting. No second instance will be started. Open $address again later."
 }
 
+function Sync-AnimaComfyAssets {
+    $comfyAppDir = Join-Path $portableDirectory 'ComfyUI'
+    if (-not (Test-Path -LiteralPath $comfyAppDir)) { return $false }
+
+    $bridgeSource = Join-Path $PSScriptRoot 'anima_vram_mode_bridge.py'
+    $bridgeWebDir = Join-Path $PSScriptRoot 'anima_bridge_web'
+    $customNodesDir = Join-Path $comfyAppDir 'custom_nodes'
+    $hasBridge = $false
+
+    if (Test-Path -LiteralPath $bridgeSource) {
+        New-Item -ItemType Directory -Path $customNodesDir -Force | Out-Null
+        # Remove legacy single-file copy so ComfyUI loads the package directory (with WEB_DIRECTORY = ./js) once
+        $legacySingleFile = Join-Path $customNodesDir 'anima_vram_mode_bridge.py'
+        if (Test-Path -LiteralPath $legacySingleFile) {
+            Remove-Item -LiteralPath $legacySingleFile -Force -ErrorAction SilentlyContinue
+        }
+        $pkgDir = Join-Path $customNodesDir 'anima_vram_mode_bridge'
+        $pkgJsDir = Join-Path $pkgDir 'js'
+        New-Item -ItemType Directory -Path $pkgJsDir -Force | Out-Null
+        Copy-Item -LiteralPath $bridgeSource -Destination (Join-Path $pkgDir '__init__.py') -Force
+        if (Test-Path -LiteralPath $bridgeWebDir) {
+            Get-ChildItem -Path $bridgeWebDir -Filter '*.js' -File | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pkgJsDir $_.Name) -Force
+            }
+        }
+        $hasBridge = $true
+    }
+
+    $distributorScript = Join-Path (Split-Path $PSScriptRoot -Parent) 'scripts\workflow_distributor.py'
+    if ((Test-Path -LiteralPath $pythonPath) -and (Test-Path -LiteralPath $distributorScript)) {
+        try {
+            $prevUtf8 = $env:PYTHONUTF8
+            $env:PYTHONUTF8 = '1'
+            $null = & $pythonPath $distributorScript --quiet 2>$null
+        }
+        catch { }
+        finally {
+            $env:PYTHONUTF8 = $prevUtf8
+        }
+    }
+    return $hasBridge
+}
+
 try {
     if (-not (Test-Path -LiteralPath $pythonPath)) { throw "ComfyUI Python was not found: $pythonPath" }
+    # Always sync tailored Studio workflows & runtime bridge up front, even if ComfyUI is already running!
+    $hasRuntimeBridge = Sync-AnimaComfyAssets
     $mutex = New-Object System.Threading.Mutex($false, 'Local\AnimaComfyUI_Local_8188')
     $lockWatch = [System.Diagnostics.Stopwatch]::StartNew()
     while (-not $ownsMutex) {
@@ -181,35 +226,7 @@ try {
     }
     if (Test-ComfyPort) { throw "Port 8188 is occupied but is not responding as ComfyUI. No additional instance was started. Check $address or close the application using this port." }
 
-    # Auto-seed bundled starter workflows and zero-restart VRAM hot-switch bridge into ComfyUI
-    $bridgeSource = Join-Path $PSScriptRoot 'anima_vram_mode_bridge.py'
-    $customNodesDir = Join-Path $portableDirectory 'ComfyUI\custom_nodes'
-    $hasRuntimeBridge = $false
-    if ((Test-Path -LiteralPath $bridgeSource) -and (Test-Path -LiteralPath (Join-Path $portableDirectory 'ComfyUI'))) {
-        New-Item -ItemType Directory -Path $customNodesDir -Force | Out-Null
-        Copy-Item -LiteralPath $bridgeSource -Destination (Join-Path $customNodesDir 'anima_vram_mode_bridge.py') -Force
-        $hasRuntimeBridge = $true
-    }
-
-    $userDefaultDir = Join-Path $portableDirectory 'ComfyUI\user\default'
-    $userWorkflowsDir = Join-Path $userDefaultDir 'workflows'
-    if (Test-Path -LiteralPath (Join-Path $portableDirectory 'ComfyUI')) {
-        New-Item -ItemType Directory -Path $userWorkflowsDir -Force | Out-Null
-        Get-ChildItem -Path $PSScriptRoot -Filter 'Anima-*.json' -File | ForEach-Object {
-            $destWf = Join-Path $userWorkflowsDir $_.Name
-            if (-not (Test-Path -LiteralPath $destWf)) {
-                Copy-Item -LiteralPath $_.FullName -Destination $destWf
-            }
-        }
-        $indexFile = Join-Path $userWorkflowsDir '.index.json'
-        if (-not (Test-Path -LiteralPath $indexFile)) {
-            [System.IO.File]::WriteAllText($indexFile, '{"favorites":["workflows/Anima-Turbo-v1.2-Studio.json"]}', (New-Object System.Text.UTF8Encoding($false)))
-        }
-        $settingsFile = Join-Path $userDefaultDir 'comfy.settings.json'
-        if (-not (Test-Path -LiteralPath $settingsFile)) {
-            [System.IO.File]::WriteAllText($settingsFile, '{"Comfy.Locale":"zh","Comfy.TutorialCompleted":true}', (New-Object System.Text.UTF8Encoding($false)))
-        }
-    }
+    $hasRuntimeBridge = Sync-AnimaComfyAssets
 
     $logDirectory = Join-Path $PSScriptRoot 'logs'
     New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
