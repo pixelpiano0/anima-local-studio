@@ -17,11 +17,13 @@ $ProjectRoot = Split-Path -Parent $ScriptDir
 $RuntimeDir = Join-Path $ProjectRoot '.runtime'
 $DownloadsDir = Join-Path $RuntimeDir 'downloads'
 $UvExe = Join-Path $RuntimeDir 'uv\uv.exe'
-$TrainPyDir = Join-Path $ProjectRoot 'Anima-Training\python'
+$TrainDir = Join-Path $ProjectRoot 'Anima-Training'
+$SdScriptsDir = Join-Path $TrainDir 'sd-scripts-main'
+$TrainPyDir = Join-Path $TrainDir 'python'
 $TrainPyExe = Join-Path $TrainPyDir 'python.exe'
 $ComfyPyExe = Join-Path $ProjectRoot 'ComfyUI-Local\ComfyUI_windows_portable\python_embeded\python.exe'
 $SetupAssetsPy = Join-Path $ScriptDir 'setup_assets.py'
-$ReqFile = Join-Path $ProjectRoot 'Anima-Training\requirements.txt'
+$ReqFile = Join-Path $TrainDir 'requirements.txt'
 
 function Write-Step([string]$text) {
     Write-Host "`n==> $text" -ForegroundColor Cyan
@@ -59,28 +61,36 @@ function Test-UrlHead([string]$Url) {
     }
 }
 
-function Ensure-BootstrapPython {
+function Ensure-TrainPythonRuntime {
     if (Test-Path -LiteralPath $TrainPyExe) { return $TrainPyExe }
-    if (Test-Path -LiteralPath $ComfyPyExe) { return $ComfyPyExe }
 
     New-Item -ItemType Directory -Force -Path $DownloadsDir | Out-Null
-    Write-Step "未检测到本地 Python，正在自动拉取官方 Python 3.12.10 独立便携环境 (~11 MB)..."
+    Write-Step "未检测到训练 Python 运行时，正在自动拉取官方 Python 3.12.10 独立便携环境 (~11 MB)..."
     $pyZip = Join-Path $DownloadsDir 'python-3.12.10-embed-amd64.zip'
-    $pyUrls = @(
-        'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip',
-        'https://registry.npmmirror.com/-/binary/python/3.12.10/python-3.12.10-embed-amd64.zip'
-    )
-    $downloaded = $false
-    foreach ($u in $pyUrls) {
-        try {
-            Write-Host "  正在下载: $u"
-            Invoke-WebRequest -Uri $u -OutFile $pyZip -UseBasicParsing -TimeoutSec 60
-            if ((Test-Path -LiteralPath $pyZip) -and ((Get-Item -LiteralPath $pyZip).Length -gt 5000000)) {
-                $downloaded = $true
-                break
+    if ($Mirror -eq 'cn') {
+        $pyUrls = @(
+            'https://registry.npmmirror.com/-/binary/python/3.12.10/python-3.12.10-embed-amd64.zip',
+            'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip'
+        )
+    } else {
+        $pyUrls = @(
+            'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip',
+            'https://registry.npmmirror.com/-/binary/python/3.12.10/python-3.12.10-embed-amd64.zip'
+        )
+    }
+    $downloaded = (Test-Path -LiteralPath $pyZip) -and ((Get-Item -LiteralPath $pyZip).Length -gt 5000000)
+    if (-not $downloaded) {
+        foreach ($u in $pyUrls) {
+            try {
+                Write-Host "  正在下载: $u"
+                Invoke-WebRequest -Uri $u -OutFile $pyZip -UseBasicParsing -TimeoutSec 60
+                if ((Test-Path -LiteralPath $pyZip) -and ((Get-Item -LiteralPath $pyZip).Length -gt 5000000)) {
+                    $downloaded = $true
+                    break
+                }
+            } catch {
+                Write-Warning "  源不可达，尝试备用镜像: $($_.Exception.Message)"
             }
-        } catch {
-            Write-Warning "  源不可达，尝试备用镜像: $($_.Exception.Message)"
         }
     }
     if (-not $downloaded) {
@@ -102,6 +112,12 @@ function Ensure-BootstrapPython {
     [System.IO.File]::WriteAllLines($pthPath, $pthLines, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "  [完成] Python 便携运行时已就绪并自动写入 python312._pth。" -ForegroundColor Green
     return $TrainPyExe
+}
+
+function Ensure-BootstrapPython {
+    if (Test-Path -LiteralPath $TrainPyExe) { return $TrainPyExe }
+    if (Test-Path -LiteralPath $ComfyPyExe) { return $ComfyPyExe }
+    return (Ensure-TrainPythonRuntime)
 }
 
 function Ensure-Uv {
@@ -141,21 +157,13 @@ function Ensure-Uv {
 
 function Ensure-TrainingPythonPackages {
     if (-not (Test-Path -LiteralPath $TrainPyExe)) {
-        $null = Ensure-BootstrapPython
-        if (-not (Test-Path -LiteralPath $TrainPyExe)) {
-            New-Item -ItemType Directory -Force -Path $DownloadsDir | Out-Null
-            $pyZip = Join-Path $DownloadsDir 'python-3.12.10-embed-amd64.zip'
-            if (-not (Test-Path -LiteralPath $pyZip)) {
-                Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' -OutFile $pyZip -UseBasicParsing
-            }
-            New-Item -ItemType Directory -Force -Path (Join-Path $TrainPyDir 'Lib\site-packages') | Out-Null
-            Expand-Archive -LiteralPath $pyZip -DestinationPath $TrainPyDir -Force
-            $pthLines = @('python312.zip', '.', 'Lib\site-packages', 'import site', '../sd-scripts-main')
-            [System.IO.File]::WriteAllLines((Join-Path $TrainPyDir 'python312._pth'), $pthLines, (New-Object System.Text.UTF8Encoding($false)))
-        }
+        $null = Ensure-TrainPythonRuntime
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $SdScriptsDir 'setup.py'))) {
+        throw "未找到内置训练后端目录: $SdScriptsDir（请确认已完整解压仓库全部文件夹）。"
     }
 
-    $probeCode = "import torch, accelerate, diffusers, transformers, safetensors, onnxruntime; assert torch.cuda.is_available(), 'CUDA unavailable'; print('READY:', torch.__version__)"
+    $probeCode = "import torch, accelerate, diffusers, transformers, safetensors, onnxruntime, library; assert torch.cuda.is_available(), 'CUDA unavailable'; print('READY:', torch.__version__)"
     try {
         $probeOut = & $TrainPyExe -c $probeCode 2>$null
         if ($LASTEXITCODE -eq 0 -and ($probeOut -match '^READY:')) {
@@ -177,9 +185,18 @@ function Ensure-TrainingPythonPackages {
     }
 
     Write-Step "正在安装 LoRA 训练与打标依赖清单 (requirements.txt)..."
+    # uv resolves relative paths inside requirements.txt (such as `-e ./sd-scripts-main`)
+    # relative to the current working directory, NOT relative to $ReqFile's parent folder!
+    # Always Push-Location -LiteralPath $TrainDir (supports brackets/spaces/CJK in user paths).
     $installArgs = @('pip', 'install', '--python', $TrainPyExe, '-r', $ReqFile) + $pypiArgs
-    & $uv @installArgs
-    if ($LASTEXITCODE -ne 0) {
+    Push-Location -LiteralPath $TrainDir
+    try {
+        & $uv @installArgs
+        $reqExit = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($reqExit -ne 0) {
         throw "requirements.txt 依赖安装失败。"
     }
     Write-Host "[完成] 训练环境依赖全部安装完毕！" -ForegroundColor Green

@@ -2,6 +2,7 @@
 setlocal
 chcp 65001 >nul
 set "ROOT=%~dp0"
+cd /d "%ROOT%"
 
 if not exist "%ROOT%Anima-Training\python\python.exe" (
     if not exist "%ROOT%ComfyUI-Local\ComfyUI_windows_portable\python_embeded\python.exe" (

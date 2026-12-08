@@ -1,18 +1,18 @@
 # Core PyTorch (install matching NVIDIA CUDA wheel first, e.g. cu128 / cu126 / cu124):
 # pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
 
-accelerate>=1.15.0
+accelerate>=1.15.0,<2.0.0
 aiohttp>=3.10.0
 bitsandbytes>=0.45.0
-diffusers>=0.40.0
+diffusers>=0.40.0,<1.0.0
 einops>=0.7.0
 ftfy>=6.2.0
-huggingface_hub>=1.0.0
+huggingface_hub>=1.0.0,<2.0.0
 imagesize>=1.4.1
 lion-pytorch>=0.2.2
-numpy>=2.0.0
+numpy>=2.0.0,<3.0.0
 onnxruntime>=1.19.0
-opencv-python>=4.10.0.84; platform_machine != "ARM64"
+opencv-python>=4.10.0.84,<5.0.0; platform_machine != "ARM64"
 packaging>=24.0
 pillow>=10.4.0
 prodigy-plus-schedule-free>=1.9.0
@@ -22,7 +22,7 @@ pytorch_optimizer>=3.0.0
 PyYAML>=6.0.0
 requests>=2.32.0
 rich>=13.7.0
-safetensors>=0.8.0
+safetensors>=0.8.0,<1.0.0
 schedulefree>=1.4.0
 scipy>=1.14.0
 sentencepiece>=0.2.0
