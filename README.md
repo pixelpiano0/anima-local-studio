@@ -42,6 +42,10 @@
    - `8 GB` 显卡首次部署默认预选 **经济模式（6.5G）**，`11 GB / 12 GB+` 显卡默认保持 **标准高显存档（9.5G）**；用户可随时在总控台顶栏一键来回切换，8G 卡不爆显存，大显存卡不降吞吐。
 5. **一键部署全链路国内加速闭环（`setup_studio.ps1` / `setup_assets.py`）**
    - 补齐此前仅加速 HuggingFace 与普通 PyPI、导致国内直连 `ComfyUI` / `llama.cpp`（GitHub Releases）或 `PyTorch cu128` 卡慢的短板：现在选择国内加速（或自动探测到海外直连受限）时，自动启用 **HF-Mirror 模型源 + GitHub Releases 多节点加速池（内置二进制文件头魔数防劫持与 `< 128 KiB/s` 低速自动切源断点续传）+ 上海交大/南大 `PyTorch cu128` 镜像 + 清华/阿里 PyPI 与 `uv` 轮子 + 华为云/阿里云 Python 便携包与 `7-Zip` 解压组件**。
+6. **首屏直达画布 + 按部署档位自适应裁剪的文生图/图生图 Studio 工作流体系（`workflow_distributor.py` / `anima_starter_workflow.js`）**
+   - **打开生图台即铺好画布**：彻底替换 ComfyUI 官方首屏默认的 SD 1.5 空壳占位图，新用户首次打开 `8188` 图片生成器直接在画布中央铺开专属四分区主力工作流 `Anima-Turbo-v1.2-Studio.json`，到手一键即出图；
+   - **按已部署环境零报错裁剪**：轻量档（或尚无本地 LoRA 时）自动移除空 LoRA 节点直连采样器并屏蔽未安装的 `Base` 模板，练出或放入 LoRA 后自动原地升级解锁双槽 `Lora1 / Lora2`；完整档/训练档额外加配 `30步/CFG4` 标准底座台 `Anima-Base-v1.0-Studio.json`；
+   - **五分区图生图主力台重构**：`Anima-Image2Image-Start.json` 全面升级为彩色五分区布局，内置 `denoise` 三档重绘幅度便签、原图 `1.0 MP`（64 对齐）等比规整、双向 `VAE` 分块编解码、双槽可选 LoRA 与 `2x` 动漫高清超分分支，并支持 `Base v1.0` 与 `Turbo v1.2` 全档位自动适配。
 
 ---
 
