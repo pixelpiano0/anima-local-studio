@@ -40,6 +40,8 @@
    - 新增 ComfyUI 原生 `comfy-aimdo` 运行时桥接模块，**在 `8180` 总控台右上角或 `8189` 训练台切换显存档位时仅需 `~40–60 ms` 实时生效，完全无需重启 ComfyUI 进程、不刷新画布、不丢失正在编写的提示词**；经济模式下 `896×1344 + 2x 超分（1792×2688）` 整卡峰值从 **`8.24 GiB`** 降至 **`5.68 GiB`**。
 4. **三档完整共存与双向实时同步**
    - `8 GB` 显卡首次部署默认预选 **经济模式（6.5G）**，`11 GB / 12 GB+` 显卡默认保持 **标准高显存档（9.5G）**；用户可随时在总控台顶栏一键来回切换，8G 卡不爆显存，大显存卡不降吞吐。
+5. **一键部署全链路国内加速闭环（`setup_studio.ps1` / `setup_assets.py`）**
+   - 补齐此前仅加速 HuggingFace 与普通 PyPI、导致国内直连 `ComfyUI` / `llama.cpp`（GitHub Releases）或 `PyTorch cu128` 卡慢的短板：现在选择国内加速（或自动探测到海外直连受限）时，自动启用 **HF-Mirror 模型源 + GitHub Releases 多节点加速池（内置二进制文件头魔数防劫持与 `< 128 KiB/s` 低速自动切源断点续传）+ 上海交大/南大 `PyTorch cu128` 镜像 + 清华/阿里 PyPI 与 `uv` 轮子 + 华为云/阿里云 Python 便携包与 `7-Zip` 解压组件**。
 
 ---
 
@@ -92,14 +94,14 @@
 | **`[2]`** | **快速生图轻量部署** | ComfyUI 便携包 + `anima-turbo-v1.2` + 编码器/VAE/放大 + **自动预装置顶 `v1.2` 中文工作流**（免装 5GB 训练环境） | 约 `7.2 GB` | 只想在本地打开自带工作流 8 步极速画图、暂不训练 LoRA 的用户 |
 | **`[3]`** | **生图 + LoRA 训练基础部署** | 含 `[1]` 中除 `Qwen3.5-9B` 与 `llama.cpp` 外的全部生图、WD14 快速打标与训练环境 | 约 `15.5 GB` | 只需 WD14 自动打标 + 手工修标训练 LoRA、不需要 9B 大模型视觉复核的用户 |
 
-- **国内网络加速**：选择档位后，向导会询问下载源。海外或代理顺畅选 **`[1] 自动探测`**；国内直连慢请选 **`[2] 强制国内 HF-Mirror + 清华源`**，脚本会自动把 HuggingFace 与 PyPI 切换为国内高速镜像。
-- **断网无损续传 + SHA-256 强校验**：下载中途可随时关闭窗口或按 `Ctrl+C` 暂停，已下载进度保存在 `.part` 临时文件中，**下次重新运行会自动从断点处继续拉取**；每个模型下载完都会流式核对完整 64 位 `SHA-256`（定义于 [`assets.manifest.json`](assets.manifest.json)），杜绝坏包入库。
+- **全链路国内网络加速（零死角覆盖）**：选择档位后，向导会询问下载源。选 **`[1] 自动探测`**（直连受限或中途持续低于 `128 KiB/s` 会自动无缝切国内节点并保留 `.part` 续传）或 **`[2] 强制全链路国内加速`**，脚本会将 **HuggingFace 模型（`hf-mirror.com`）、GitHub Releases 压缩包（`ComfyUI` / `llama.cpp` 多节点加速池自动回退）、`RealESRGAN`（HF-Mirror 双源）、`PyTorch CUDA cu128`（上海交大/南大镜像）、Python 依赖与 `uv`（清华/阿里源）、Python 3.12 便携包与 `7-Zip`（华为云/阿里云源）** 全部切至国内高速链路。
+- **断网无损续传 + 文件头防劫持 + SHA-256 强校验**：下载中途可随时关闭窗口或按 `Ctrl+C` 暂停，已下载进度保存在 `.part` 临时文件中，**下次重新运行或跨节点自动切源时均直接从断点处 `HTTP 206` 继续拉取**；内置二进制文件头魔数校验（自动剔除异常代理返回的 HTML 错误页）与完整 64 位 `SHA-256` 校验（定义于 [`assets.manifest.json`](assets.manifest.json)），杜绝坏包入库。
 - **命令行进阶用法（支持 0 字节写盘的新手演练 / CI 体检）**：
   ```powershell
   .\scripts\setup_studio.ps1 -Action Check                              # 仅打印本地环境与模型就绪体检表
   .\scripts\setup_studio.ps1 -Action DryRun                             # 无损沙盒演练（模拟空白电脑首次部署并实测外链连通性，0 字节写盘）
-  .\scripts\setup_studio.ps1 -Action Full -Mirror cn                    # 全自动无人值守使用国内源完整部署
-  .\scripts\setup_studio.ps1 -Action Full -Mirror cn -GhProxy https://ghfast.top  # 同时为 GitHub Releases 压缩包指定加速前缀
+  .\scripts\setup_studio.ps1 -Action Full -Mirror cn                    # 全自动无人值守使用全链路国内源完整部署（自动启用 GitHub 加速池）
+  .\scripts\setup_studio.ps1 -Action Turbo -Mirror cn -GhProxy https://edgeone.gh-proxy.com  # 可选：手动指定最高优先级的自定义 GitHub 加速前缀
   .\scripts\setup_studio.ps1 -Action Asset -AssetId anima-turbo-v1.2    # 单独拉取并校验指定模型
   ```
 
@@ -167,9 +169,9 @@
 
 ## 常见问题排障（FAQ）
 
-- **Q1：国内网络运行 `一键部署环境.bat` 时，HuggingFace 模型很快但 `ComfyUI` 或 `llama.cpp` 下载慢怎么办？**
-  - HuggingFace 模型在选 `[2] 国内镜像` 后走 `hf-mirror.com`；而 `ComfyUI` 便携包和 `llama.cpp` 托管在 GitHub Releases 上。若本机直连 GitHub 慢，可在 PowerShell 中传入加速前缀：
-    `.\scripts\setup_studio.ps1 -Action Full -Mirror cn -GhProxy https://你的GitHub加速站`；或者自行用下载工具把对应压缩包下好放进 `.runtime/downloads/` 目录，重新双击 `一键部署环境.bat` 会自动识别校验并直接解压。
+- **Q1：国内网络运行 `一键部署环境.bat` 时，遇到个别 GitHub 节点波动或想用迅雷/IDM 手动加速怎么办？**
+  - 最新版向导在选 **`[2] 强制全链路国内加速`**（或 `[1] 自动探测` 识别到海外受限）时，已内置多节点 GitHub Releases 加速池（`edgeone.gh-proxy.com` / `gh-proxy.org` 等）与 `< 128 KiB/s` 低速自动换源断点续传，无需手动传参即可全套国内加速。
+  - 若你有自建或偏好的加速站，仍可通过 `一键部署环境.bat -Action Full -Mirror cn -GhProxy https://你的GitHub加速站` 指定首选前缀；或者用下载工具把完整压缩包（务必 **100% 下载完成**后再移动）放入 `.runtime/downloads/` 目录，重新双击 `一键部署环境.bat` 会自动校验文件头并直接解压。
 - **Q2：启动视觉打标或训练时报错提示 `GPU Busy` 或显存剩余不足？**
   - 先看 ComfyUI 是否有正在排队生图的任务；若已生图完毕，点 `8180` 总控台顶部的 **「释放生图显存」**，并关闭占用大量显存的游戏、本地大模型客户端或浏览器后台重负载视频页面后再试。
 - **Q3：为什么训练底模是 `anima-base-v1.0`，而生图默认是 `anima-turbo-v1.2`？**
