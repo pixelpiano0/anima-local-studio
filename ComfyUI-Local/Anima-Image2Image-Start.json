@@ -1,19 +1,20 @@
 {
   "id": "7dc8523f-98ec-4744-8234-9ba2d8d14e0f",
   "revision": 0,
-  "last_node_id": 52,
-  "last_link_id": 89,
+  "last_node_id": 53,
+  "last_link_id": 18,
   "nodes": [
     {
-      "id": 15,
-      "type": "VAELoader",
+      "id": 10,
+      "type": "UNETLoader",
+      "title": "主模型：Anima-Base v1.0（图生图标准底座）",
       "pos": [
-        0,
-        330
+        30,
+        55
       ],
       "size": [
-        270,
-        58
+        310,
+        82
       ],
       "flags": {},
       "order": 0,
@@ -21,75 +22,32 @@
       "inputs": [],
       "outputs": [
         {
-          "name": "VAE",
-          "type": "VAE",
+          "name": "MODEL",
+          "type": "MODEL",
           "links": [
-            11,
-            89
+            1
           ]
         }
       ],
       "properties": {
         "cnr_id": "comfy-core",
-        "ver": "0.3.40",
-        "Node name for S&R": "VAELoader"
+        "Node name for S&R": "UNETLoader"
       },
       "widgets_values": [
-        "qwen_image_vae.safetensors"
+        "anima-base-v1.0.safetensors",
+        "default"
       ]
     },
     {
-      "id": 8,
-      "type": "VAEDecode",
+      "id": 11,
+      "type": "CLIPLoader",
+      "title": "文本编码器：Qwen3-0.6B Base（勿替换）",
       "pos": [
-        1550,
+        30,
         180
       ],
       "size": [
-        210,
-        46
-      ],
-      "flags": {},
-      "order": 7,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "samples",
-          "type": "LATENT",
-          "link": 10
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 11
-        }
-      ],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "slot_index": 0,
-          "links": [
-            77
-          ]
-        }
-      ],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.40",
-        "Node name for S&R": "VAEDecode"
-      },
-      "widgets_values": []
-    },
-    {
-      "id": 45,
-      "type": "CLIPLoader",
-      "pos": [
-        0,
-        150
-      ],
-      "size": [
-        270,
+        310,
         106
       ],
       "flags": {},
@@ -101,14 +59,13 @@
           "name": "CLIP",
           "type": "CLIP",
           "links": [
-            80,
-            81
+            4,
+            5
           ]
         }
       ],
       "properties": {
         "cnr_id": "comfy-core",
-        "ver": "0.11.0",
         "Node name for S&R": "CLIPLoader"
       },
       "widgets_values": [
@@ -118,228 +75,79 @@
       ]
     },
     {
-      "id": 1,
-      "type": "SaveImage",
+      "id": 12,
+      "type": "VAELoader",
+      "title": "VAE：Qwen Image VAE",
       "pos": [
-        1550,
-        300
+        30,
+        330
       ],
       "size": [
-        420,
-        500
+        310,
+        58
       ],
       "flags": {},
-      "order": 8,
+      "order": 2,
       "mode": 0,
-      "inputs": [
-        {
-          "name": "images",
-          "type": "IMAGE",
-          "link": 77
-        }
-      ],
-      "outputs": [],
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.40",
-        "Node name for S&R": "SaveImage"
-      },
-      "widgets_values": [
-        "Anima-I2I"
-      ],
-      "title": "4 生成结果（自动保存）"
-    },
-    {
-      "id": 19,
-      "type": "KSampler",
-      "pos": [
-        1200,
-        180
-      ],
-      "size": [
-        297.15631103515625,
-        266.5079040527344
-      ],
-      "flags": {},
-      "order": 6,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "MODEL",
-          "link": 79
-        },
-        {
-          "name": "positive",
-          "type": "CONDITIONING",
-          "link": 39
-        },
-        {
-          "name": "negative",
-          "type": "CONDITIONING",
-          "link": 40
-        },
-        {
-          "name": "latent_image",
-          "type": "LATENT",
-          "link": 78
-        }
-      ],
+      "inputs": [],
       "outputs": [
         {
-          "name": "LATENT",
-          "type": "LATENT",
-          "slot_index": 0,
+          "name": "VAE",
+          "type": "VAE",
           "links": [
-            10
+            8,
+            13
           ]
         }
       ],
       "properties": {
         "cnr_id": "comfy-core",
-        "ver": "0.3.40",
-        "Node name for S&R": "KSampler"
+        "Node name for S&R": "VAELoader"
       },
       "widgets_values": [
-        42,
-        "fixed",
-        30,
-        4,
-        "euler",
-        "simple",
-        0.35
-      ],
-      "title": "3 改动强度：denoise，默认 0.35"
+        "qwen_image_vae.safetensors"
+      ]
     },
     {
-      "id": 44,
-      "type": "UNETLoader",
+      "id": 13,
+      "type": "Note",
+      "title": "Anima 图生图调参速查便签",
       "pos": [
-        0,
-        0
+        30,
+        435
       ],
       "size": [
-        307.5999755859375,
-        82
+        310,
+        430
       ],
       "flags": {},
       "order": 3,
       "mode": 0,
       "inputs": [],
-      "outputs": [
-        {
-          "name": "MODEL",
-          "type": "MODEL",
-          "links": [
-            86
-          ]
-        }
-      ],
+      "outputs": [],
       "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.11.0",
-        "Node name for S&R": "UNETLoader"
+        "text": ""
       },
       "widgets_values": [
-        "anima-base-v1.0.safetensors",
-        "default"
+        "【Anima 图生图（重绘 / 垫图 / 转画风）最佳食用指南】\n\n1. 三步极简上手：\n   ① 在第 ② 区「1 上传参考原图」选择或拖入本地图片\n   ② 在第 ③ 区「2 目标画面正向提示词」输入期望画面的英文描述\n   ③ 在第 ④ 区「3 重绘采样器」按需求调节底部 denoise（重绘幅度），点击右上角运行！\n\n2. 灵魂参数 denoise（改动强度）怎么选：\n   • 0.25 ~ 0.38（默认 0.35）：【细节精修 / 统一质感】严格保留原图构图、动作与五官，优化光影与笔触。\n   • 0.45 ~ 0.60：【换装 / 改发色瞳色 / 线稿上色 / 转 LoRA 画风】保留大体轮廓姿态，允许局部造型重塑。\n   • 0.65 ~ 0.80：【大幅创意重绘 / 色块草图成图】仅借用原图配色与大致构图，生成全新细节。\n\n3. 模型底座与双槽 LoRA：\n   • Base v1.0 标准底座（推荐精修与自训 LoRA）：步数 30 | CFG 4.0\n   • Turbo v1.2 快速底座（轻量极速重绘）：步数 8~10 | CFG 1.0（无需加 masterpiece 等质量词；番剧平涂风可加 anime coloring）\n   • 选中上方「Lora1 / Lora2」按 Ctrl + B 即可激活或关闭个人画风/角色 LoRA。\n\n4. 智能防爆显存与 2x 高清放大：\n   • 任意尺寸原图均会自动等比规整至 1.0 百万像素（64 像素对齐）并启用 VAE 分块编解码，8GB 显卡经济模式亦可稳压运行。\n   • 右下角默认同步输出 2x 动漫高清放大图；若只想快速试重绘幅度，框选右下角第 ⑤ 区四个节点按 Ctrl + B 即可暂时跳过省时间。"
       ],
-      "title": "模型：Anima Base（图生图）"
+      "color": "#2b3a4a",
+      "bgcolor": "#1d2733"
     },
     {
-      "id": 11,
-      "type": "CLIPTextEncode",
+      "id": 20,
+      "type": "LoadImage",
+      "title": "1 上传参考原图（点击选图或直接拖入）",
       "pos": [
-        370,
-        190
+        390,
+        55
       ],
       "size": [
-        420,
-        260
+        330,
+        430
       ],
       "flags": {},
       "order": 4,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "clip",
-          "type": "CLIP",
-          "link": 80
-        }
-      ],
-      "outputs": [
-        {
-          "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": [
-            39
-          ]
-        }
-      ],
-      "title": "2 写希望得到的画面",
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.65",
-        "Node name for S&R": "CLIPTextEncode"
-      },
-      "widgets_values": [
-        "anime illustration, an adult woman, long black hair, brown eyes, blue coat, long skirt, standing on a city street, warm sunset light, detailed background"
-      ]
-    },
-    {
-      "id": 12,
-      "type": "CLIPTextEncode",
-      "pos": [
-        370,
-        500
-      ],
-      "size": [
-        420,
-        120
-      ],
-      "flags": {},
-      "order": 5,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "clip",
-          "type": "CLIP",
-          "link": 81
-        }
-      ],
-      "outputs": [
-        {
-          "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": [
-            40
-          ]
-        }
-      ],
-      "title": "负向提示词（先保留默认）",
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.3.65",
-        "Node name for S&R": "CLIPTextEncode"
-      },
-      "widgets_values": [
-        "worst quality, low quality, blurry, jpeg artifacts"
-      ]
-    },
-    {
-      "id": 28,
-      "type": "LoadImage",
-      "title": "1 上传原图（选择文件）",
-      "pos": [
-        0,
-        510
-      ],
-      "size": [
-        320,
-        380
-      ],
-      "flags": {},
-      "order": 0,
       "mode": 0,
       "inputs": [],
       "outputs": [
@@ -347,7 +155,7 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            87
+            9
           ]
         },
         {
@@ -357,6 +165,7 @@
         }
       ],
       "properties": {
+        "cnr_id": "comfy-core",
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
@@ -365,25 +174,113 @@
       ]
     },
     {
-      "id": 50,
+      "id": 21,
+      "type": "ImageScaleToTotalPixels",
+      "title": "原图等比规整（1.0 百万像素 · 64 对齐防溢出）",
+      "pos": [
+        390,
+        535
+      ],
+      "size": [
+        330,
+        126
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            10
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageScaleToTotalPixels"
+      },
+      "widgets_values": [
+        "lanczos",
+        1.0,
+        64
+      ]
+    },
+    {
+      "id": 22,
+      "type": "VAEEncodeTiled",
+      "title": "VAE 分块编码（8G 显卡友好）",
+      "pos": [
+        390,
+        710
+      ],
+      "size": [
+        330,
+        130
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 10
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 8
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "VAEEncodeTiled"
+      },
+      "widgets_values": [
+        512,
+        64,
+        64,
+        8
+      ]
+    },
+    {
+      "id": 30,
       "type": "LoraLoaderModelOnly",
       "title": "Lora1（按 Ctrl+B 激活/关闭）",
       "pos": [
-        370,
-        0
+        770,
+        55
       ],
       "size": [
-        340,
-        85
+        315,
+        82
       ],
       "flags": {},
-      "order": 3,
+      "order": 7,
       "mode": 4,
       "inputs": [
         {
           "name": "model",
           "type": "MODEL",
-          "link": 86
+          "link": 1
         }
       ],
       "outputs": [
@@ -391,11 +288,12 @@
           "name": "MODEL",
           "type": "MODEL",
           "links": [
-            79
+            2
           ]
         }
       ],
       "properties": {
+        "cnr_id": "comfy-core",
         "Node name for S&R": "LoraLoaderModelOnly"
       },
       "widgets_values": [
@@ -404,25 +302,322 @@
       ]
     },
     {
-      "id": 51,
-      "type": "ImageScaleToTotalPixels",
-      "title": "原图等比例缩放（约 100 万像素）",
+      "id": 31,
+      "type": "LoraLoaderModelOnly",
+      "title": "Lora2（按 Ctrl+B 激活/关闭）",
       "pos": [
-        370,
-        700
+        1105,
+        55
       ],
       "size": [
-        340,
-        130
+        315,
+        82
       ],
       "flags": {},
-      "order": 1,
+      "order": 8,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "none",
+        0.8
+      ]
+    },
+    {
+      "id": 32,
+      "type": "CLIPTextEncode",
+      "title": "2 目标画面正向提示词（描述期望重绘后的角色/服饰/光影特征）",
+      "pos": [
+        770,
+        190
+      ],
+      "size": [
+        650,
+        360
+      ],
+      "flags": {},
+      "order": 9,
       "mode": 0,
       "inputs": [
         {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            6
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "safe, 1girl, solo, long silver hair, blue eyes, white sundress, straw hat, gentle smile, standing by a sunlit coastal railing, ocean horizon, warm sunset light, detailed background"
+      ]
+    },
+    {
+      "id": 33,
+      "type": "CLIPTextEncode",
+      "title": "负向提示词（精简防崩项，保留默认即可）",
+      "pos": [
+        770,
+        605
+      ],
+      "size": [
+        650,
+        180
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            7
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "worst quality, low quality, blurry, jpeg artifacts, chromatic aberration, bad anatomy, extra digits, text, watermark, signature"
+      ]
+    },
+    {
+      "id": 40,
+      "type": "KSampler",
+      "title": "3 重绘采样器（调底部 denoise：0.35 精修 / 0.55 换装改画风）",
+      "pos": [
+        1470,
+        155
+      ],
+      "size": [
+        315,
+        275
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 3
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 6
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 7
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "slot_index": 0,
+          "links": [
+            12
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        42,
+        "randomize",
+        30,
+        4,
+        "euler",
+        "simple",
+        0.35
+      ]
+    },
+    {
+      "id": 41,
+      "type": "VAEDecodeTiled",
+      "title": "VAE 分块解码",
+      "pos": [
+        1470,
+        480
+      ],
+      "size": [
+        315,
+        126
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 12
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 13
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [
+            14,
+            15
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "VAEDecodeTiled"
+      },
+      "widgets_values": [
+        512,
+        64,
+        64,
+        8
+      ]
+    },
+    {
+      "id": 42,
+      "type": "SaveImage",
+      "title": "4 图生图重绘直出（约 100 万像素）",
+      "pos": [
+        1830,
+        55
+      ],
+      "size": [
+        430,
+        535
+      ],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 14
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "Anima-I2I"
+      ]
+    },
+    {
+      "id": 50,
+      "type": "UpscaleModelLoader",
+      "title": "动漫超分模型",
+      "pos": [
+        1470,
+        700
+      ],
+      "size": [
+        315,
+        58
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "UPSCALE_MODEL",
+          "type": "UPSCALE_MODEL",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "UpscaleModelLoader"
+      },
+      "widgets_values": [
+        "RealESRGAN_x4plus_anime_6B.pth"
+      ]
+    },
+    {
+      "id": 51,
+      "type": "ImageUpscaleWithModel",
+      "title": "RealESRGAN 4x 超分",
+      "pos": [
+        1830,
+        700
+      ],
+      "size": [
+        240,
+        68
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "upscale_model",
+          "type": "UPSCALE_MODEL",
+          "link": 16
+        },
+        {
           "name": "image",
           "type": "IMAGE",
-          "link": 87
+          "link": 15
         }
       ],
       "outputs": [
@@ -430,181 +625,310 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            88
+            17
           ]
         }
       ],
       "properties": {
-        "Node name for S&R": "ImageScaleToTotalPixels"
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageUpscaleWithModel"
       },
-      "widgets_values": [
-        "lanczos",
-        1.0,
-        32
-      ]
+      "widgets_values": []
     },
     {
       "id": 52,
-      "type": "VAEEncode",
-      "title": "将原图编码（保持连线即可）",
+      "type": "ImageScaleBy",
+      "title": "Lanczos 回缩至 2x 超清",
       "pos": [
-        800,
+        2100,
         700
       ],
       "size": [
-        270,
-        75
+        260,
+        106
       ],
       "flags": {},
-      "order": 2,
+      "order": 16,
       "mode": 0,
       "inputs": [
         {
-          "name": "pixels",
+          "name": "image",
           "type": "IMAGE",
-          "link": 88
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 89
+          "link": 17
         }
       ],
       "outputs": [
         {
-          "name": "LATENT",
-          "type": "LATENT",
+          "name": "IMAGE",
+          "type": "IMAGE",
           "links": [
-            78
+            18
           ]
         }
       ],
       "properties": {
-        "Node name for S&R": "VAEEncode"
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "ImageScaleBy"
       },
-      "widgets_values": []
+      "widgets_values": [
+        "lanczos",
+        0.5
+      ]
+    },
+    {
+      "id": 53,
+      "type": "SaveImage",
+      "title": "5 高清 2x 放大成图（约 400 万像素）",
+      "pos": [
+        2295,
+        55
+      ],
+      "size": [
+        430,
+        535
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 18
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "cnr_id": "comfy-core",
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "Anima-I2I-HD"
+      ]
     }
   ],
   "links": [
     [
-      10,
-      19,
-      0,
-      8,
-      0,
-      "LATENT"
-    ],
-    [
-      11,
-      15,
-      0,
-      8,
       1,
-      "VAE"
+      10,
+      0,
+      30,
+      0,
+      "MODEL"
     ],
     [
-      39,
+      2,
+      30,
+      0,
+      31,
+      0,
+      "MODEL"
+    ],
+    [
+      3,
+      31,
+      0,
+      40,
+      0,
+      "MODEL"
+    ],
+    [
+      4,
       11,
       0,
-      19,
+      32,
+      0,
+      "CLIP"
+    ],
+    [
+      5,
+      11,
+      0,
+      33,
+      0,
+      "CLIP"
+    ],
+    [
+      6,
+      32,
+      0,
+      40,
       1,
       "CONDITIONING"
     ],
     [
-      40,
-      12,
+      7,
+      33,
       0,
-      19,
+      40,
       2,
       "CONDITIONING"
     ],
     [
-      77,
       8,
+      12,
       0,
+      22,
       1,
+      "VAE"
+    ],
+    [
+      9,
+      20,
+      0,
+      21,
       0,
       "IMAGE"
     ],
     [
-      78,
-      52,
+      10,
+      21,
       0,
-      19,
+      22,
+      0,
+      "IMAGE"
+    ],
+    [
+      11,
+      22,
+      0,
+      40,
       3,
       "LATENT"
     ],
     [
-      79,
-      50,
+      12,
+      40,
       0,
-      19,
+      41,
       0,
-      "MODEL"
+      "LATENT"
     ],
     [
-      80,
-      45,
-      0,
-      11,
-      0,
-      "CLIP"
-    ],
-    [
-      81,
-      45,
-      0,
+      13,
       12,
       0,
-      "CLIP"
-    ],
-    [
-      86,
-      44,
-      0,
-      50,
-      0,
-      "MODEL"
-    ],
-    [
-      87,
-      28,
-      0,
-      51,
-      0,
-      "IMAGE"
-    ],
-    [
-      88,
-      51,
-      0,
-      52,
-      0,
-      "IMAGE"
-    ],
-    [
-      89,
-      15,
-      0,
-      52,
+      41,
       1,
       "VAE"
+    ],
+    [
+      14,
+      41,
+      0,
+      42,
+      0,
+      "IMAGE"
+    ],
+    [
+      15,
+      41,
+      0,
+      51,
+      1,
+      "IMAGE"
+    ],
+    [
+      16,
+      50,
+      0,
+      51,
+      0,
+      "UPSCALE_MODEL"
+    ],
+    [
+      17,
+      51,
+      0,
+      52,
+      0,
+      "IMAGE"
+    ],
+    [
+      18,
+      52,
+      0,
+      53,
+      0,
+      "IMAGE"
     ]
   ],
-  "groups": [],
+  "groups": [
+    {
+      "title": "① 核心模型底座与图生图指南",
+      "bounding": [
+        15,
+        -25,
+        340,
+        910
+      ],
+      "color": "#3f789e",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "② 上传参考原图与智能规整",
+      "bounding": [
+        375,
+        -25,
+        360,
+        910
+      ],
+      "color": "#2f6f7e",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "③ 可选双槽 LoRA + 目标画面提示词",
+      "bounding": [
+        755,
+        -25,
+        680,
+        910
+      ],
+      "color": "#593f9e",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "④ 重绘采样（调 denoise 控制改动幅度）与直出",
+      "bounding": [
+        1455,
+        -25,
+        1285,
+        645
+      ],
+      "color": "#2d7d46",
+      "font_size": 22,
+      "flags": {}
+    },
+    {
+      "title": "⑤ 2x 动漫高清放大分支（试重绘幅度可框选按 Ctrl+B 跳过）",
+      "bounding": [
+        1455,
+        635,
+        1285,
+        250
+      ],
+      "color": "#8a6d3b",
+      "font_size": 22,
+      "flags": {}
+    }
+  ],
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.75,
+      "scale": 0.65,
       "offset": [
-        70,
-        70
+        25,
+        35
       ]
-    }
+    },
+    "workflowRendererVersion": "LG"
   },
   "version": 0.4,
   "widget_idx_map": {
-    "19": {
+    "40": {
       "seed": 0,
       "sampler_name": 4,
       "scheduler": 5

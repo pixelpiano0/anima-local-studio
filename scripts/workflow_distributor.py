@@ -369,66 +369,144 @@ def _adapt_t2i_start_workflow(template: dict, *, model_filename: str, is_base: b
     return wf
 
 
+def _build_i2i_note_text(*, is_base: bool, has_loras: bool, has_upscaler: bool, model_filename: str) -> str:
+    sec1 = (
+        "【Anima 图生图（重绘 / 垫图 / 转画风）最佳食用指南】\n\n"
+        "1. 三步极简上手：\n"
+        "   ① 在第 ② 区「1 上传参考原图」选择或拖入本地图片\n"
+        "   ② 在第 ③ 区「2 目标画面正向提示词」输入期望画面的英文描述\n"
+        "   ③ 在第 ④ 区「3 重绘采样器」按需求调节底部 denoise（重绘幅度），点击右上角运行！"
+    )
+    sec2 = (
+        "2. 灵魂参数 denoise（改动强度）怎么选：\n"
+        "   • 0.25 ~ 0.38（精修推荐 0.35）：【细节精修 / 统一质感】严格保留原图构图、动作与五官，优化光影与笔触。\n"
+        "   • 0.45 ~ 0.60：【换装 / 改发色瞳色 / 线稿上色 / 转 LoRA 画风】保留大体轮廓姿态，允许局部造型重塑。\n"
+        "   • 0.65 ~ 0.80：【大幅创意重绘 / 色块草图成图】仅借用原图配色与大致构图，生成全新细节。"
+    )
+    if is_base:
+        base_line = "   • 当前使用 Anima-Base v1.0 标准未蒸馏底座（精修与自训 LoRA 首选）：步数 30 | CFG 4.0 | 默认 denoise 0.35。"
+    else:
+        ver_tag = "v1.1" if "v1.1" in model_filename else "v1.2"
+        base_line = (
+            f"   • 当前使用 Anima-Turbo {ver_tag} 极速底座（轻量部署自动适配）：步数 8~10 | CFG 1.0 | 默认 denoise 0.40"
+            "（无需加 masterpiece 等质量词；番剧平涂风可加 anime coloring）。"
+        )
+    if has_loras:
+        lora_line = "   • 上方「Lora1 / Lora2」已自动关联本地可用 LoRA（默认旁路关闭），选中按 Ctrl + B 即可激活或关闭个人画风/角色 LoRA。"
+    else:
+        lora_line = "   • 当前 models/loras/ 暂无 LoRA 文件，已自动切换为主模型直连纯净模式防报错；放入或训练 LoRA 后将自动解锁双槽挂载位。"
+    sec3 = f"3. 模型底座与 LoRA 挂载：\n{base_line}\n{lora_line}"
+
+    if has_upscaler:
+        sec4 = (
+            "4. 智能防爆显存与 2x 高清放大：\n"
+            "   • 任意尺寸原图均会自动等比规整至 1.0 百万像素（64 像素对齐）并启用 VAE 双向分块编解码，8GB 显卡经济模式亦可稳压运行。\n"
+            "   • 右下角默认同步输出 2x 动漫高清放大图（约 400 万像素）；若只想快速试重绘幅度，框选右下角第 ⑤ 区四个节点按 Ctrl + B 即可暂时跳过。"
+        )
+    else:
+        sec4 = (
+            "4. 智能防爆显存说明（当前为无超分直出版）：\n"
+            "   • 任意尺寸原图均会自动等比规整至 1.0 百万像素（64 像素对齐）并启用 VAE 双向分块编解码，8GB 显卡亦可稳压直出。\n"
+            "   • 检测到本地未安装 RealESRGAN 超分模型，已自动裁剪超分节点避免报错；补装 realesrgan-anime-6b 后会自动解锁 2x 高清放大分支。"
+        )
+    return f"{sec1}\n\n{sec2}\n\n{sec3}\n\n{sec4}"
+
+
 def _adapt_i2i_start_workflow(
     template: dict,
     *,
     model_filename: str,
     is_base: bool,
     installed_loras: list[str],
+    upscale_model: str | None = "RealESRGAN_x4plus_anime_6B.pth",
     sample_image_name: str = "example.png",
 ) -> dict:
     wf = copy.deepcopy(template)
     _upgrade_vae_decode_to_tiled(wf)
     has_loras = len(installed_loras) > 0
+    has_upscaler = bool(upscale_model)
+    nodes_by_id = {n["id"]: n for n in wf.get("nodes", [])}
 
-    unet_id = None
-    lora_id = None
-    sampler_id = None
-    unet_to_lora_link = None
-    lora_to_sampler_link = None
+    # 1. Adapt diffusion model, LoadImage, Note & KSampler
+    if 10 in nodes_by_id:
+        nodes_by_id[10]["widgets_values"] = [model_filename, "default"]
+        nodes_by_id[10]["title"] = (
+            "主模型：Anima-Base v1.0（图生图标准底座）"
+            if is_base
+            else "主模型：Anima-Turbo v1.2（轻量极速图生图）"
+        )
+    if 13 in nodes_by_id:
+        nodes_by_id[13]["widgets_values"] = [
+            _build_i2i_note_text(
+                is_base=is_base,
+                has_loras=has_loras,
+                has_upscaler=has_upscaler,
+                model_filename=model_filename,
+            )
+        ]
+    if 20 in nodes_by_id:
+        wv = nodes_by_id[20].get("widgets_values") or ["example.png", "image"]
+        wv[0] = sample_image_name
+        nodes_by_id[20]["widgets_values"] = wv
+    if 40 in nodes_by_id:
+        if is_base:
+            nodes_by_id[40]["widgets_values"] = [42, "randomize", 30, 4, "euler", "simple", 0.35]
+            nodes_by_id[40]["title"] = "3 重绘采样器（Base 30步 / CFG 4 / 底部 denoise 默认 0.35）"
+        else:
+            nodes_by_id[40]["widgets_values"] = [42, "randomize", 8, 1, "euler", "simple", 0.40]
+            nodes_by_id[40]["title"] = "3 重绘采样器（Turbo 8步 / CFG 1 / 底部 denoise 默认 0.40）"
 
-    for node in wf.get("nodes", []):
-        ntype = node.get("type")
-        if ntype == "UNETLoader":
-            unet_id = node["id"]
-            node["widgets_values"] = [model_filename, "default"]
-            node["title"] = "1 主模型：Anima-Base v1.0" if is_base else "1 主模型：Anima-Turbo v1.2（轻量图生图适配）"
-            out_links = (node.get("outputs") or [{}])[0].get("links") or []
-            if out_links:
-                unet_to_lora_link = out_links[0]
-        elif ntype == "LoadImage":
-            wv = node.get("widgets_values") or ["example.png", "image"]
-            wv[0] = sample_image_name
-            node["widgets_values"] = wv
-        elif ntype == "LoraLoaderModelOnly":
-            lora_id = node["id"]
-            if has_loras:
-                node["widgets_values"] = [installed_loras[-1], 0.8]
-            out_links = (node.get("outputs") or [{}])[0].get("links") or []
-            if out_links:
-                lora_to_sampler_link = out_links[0]
-        elif ntype == "KSampler":
-            sampler_id = node["id"]
-            if is_base:
-                node["widgets_values"] = [42, "randomize", 30, 4, "euler", "simple", 0.35]
-                node["title"] = "3 图生图采样器（Base 30步 / CFG 4 / 重绘 0.35）"
-            else:
-                node["widgets_values"] = [42, "randomize", 8, 1, "euler", "simple", 0.40]
-                node["title"] = "3 图生图采样器（Turbo 8步 / CFG 1 / 重绘 0.40）"
+    # 2. Adapt dual LoRA slots (Nodes 30 & 31)
+    if has_loras:
+        lora1_file = installed_loras[-1]
+        lora2_file = installed_loras[-2] if len(installed_loras) >= 2 else installed_loras[-1]
+        if 30 in nodes_by_id:
+            nodes_by_id[30]["widgets_values"] = [lora1_file, 0.8]
+        if 31 in nodes_by_id:
+            nodes_by_id[31]["widgets_values"] = [lora2_file, 0.8]
+    elif 10 in nodes_by_id and 40 in nodes_by_id:
+        wf["nodes"] = [n for n in wf["nodes"] if n["id"] not in (30, 31)]
+        wf["links"] = [lnk for lnk in wf["links"] if lnk[0] not in (1, 2, 3)]
+        wf["links"].insert(0, [1, 10, 0, 40, 0, "MODEL"])
+        nodes_by_id[10]["outputs"][0]["links"] = [1]
+        for inp in nodes_by_id[40].get("inputs", []):
+            if inp.get("name") == "model":
+                inp["link"] = 1
 
-    if not has_loras and lora_id is not None and unet_id is not None and sampler_id is not None:
-        wf["nodes"] = [n for n in wf["nodes"] if n["id"] != lora_id]
-        drop_ids = {x for x in (unet_to_lora_link, lora_to_sampler_link) if x is not None}
-        wf["links"] = [lnk for lnk in wf["links"] if lnk[0] not in drop_ids]
-        new_link_id = unet_to_lora_link or (int(wf.get("last_link_id", 90)) + 1)
-        wf["links"].append([new_link_id, unet_id, 0, sampler_id, 0, "MODEL"])
-        for node in wf["nodes"]:
-            if node["id"] == unet_id:
-                node["outputs"][0]["links"] = [new_link_id]
-            elif node["id"] == sampler_id:
-                for inp in node.get("inputs", []):
-                    if inp.get("name") == "model":
-                        inp["link"] = new_link_id
+    # 3. Adapt 2x HD Upscale branch (Nodes 50, 51, 52, 53)
+    if has_upscaler:
+        if 50 in nodes_by_id:
+            nodes_by_id[50]["widgets_values"] = [upscale_model]
+    else:
+        wf["nodes"] = [n for n in wf["nodes"] if n["id"] not in (50, 51, 52, 53)]
+        wf["links"] = [lnk for lnk in wf["links"] if lnk[0] not in (15, 16, 17, 18)]
+        if 41 in nodes_by_id:
+            nodes_by_id[41]["outputs"][0]["links"] = [14]
+
+    # 4. Update visual group titles & bounds
+    updated_groups: list[dict] = []
+    for grp in wf.get("groups", []):
+        title = grp.get("title", "")
+        if title.startswith("③"):
+            grp["title"] = (
+                "③ 可选双槽 LoRA + 目标画面提示词"
+                if has_loras
+                else "③ 目标画面提示词（纯净直出 · 放入或训练 LoRA 后自动解锁挂载槽）"
+            )
+            updated_groups.append(grp)
+        elif title.startswith("④"):
+            if not has_upscaler:
+                grp["bounding"] = [1455, -25, 830, 645]
+            updated_groups.append(grp)
+        elif title.startswith("⑤"):
+            if has_upscaler:
+                updated_groups.append(grp)
+        else:
+            updated_groups.append(grp)
+    wf["groups"] = updated_groups
+
+    for idx, node in enumerate(wf["nodes"]):
+        node["order"] = idx
 
     return wf
 
@@ -545,7 +623,7 @@ def compute_workflow_bundle(
             is_base=use_base_for_t2i,
         )
 
-    # Companion Image2Image starter (adapts seamlessly to Base v1.0 OR Turbo v1.2 lightweight!)
+    # Companion Image2Image Studio starter (adapts seamlessly to Base v1.0 OR Turbo v1.2 lightweight + upscaler!)
     i2i_path = comfy_local / "Anima-Image2Image-Start.json"
     if i2i_path.is_file():
         use_base_for_i2i = bool(base_model)
@@ -554,6 +632,7 @@ def compute_workflow_bundle(
             model_filename=base_model if use_base_for_i2i else (effective_turbo or "anima-turbo-v1.2.safetensors"),
             is_base=use_base_for_i2i,
             installed_loras=installed_loras,
+            upscale_model=upscale_model if (upscale_model or not (turbo_model or base_model)) else None,
         )
 
     # Companion vertical Turbo standard template (only if Turbo is available)
@@ -687,6 +766,8 @@ def sync_comfy_workflows(
     pinned: list[str] = [f"workflows/{primary_fn}"]
     if "Anima-Base-v1.0-Studio.json" in bundle["workflows"] and primary_fn != "Anima-Base-v1.0-Studio.json":
         pinned.append("workflows/Anima-Base-v1.0-Studio.json")
+    if "Anima-Image2Image-Start.json" in bundle["workflows"]:
+        pinned.append("workflows/Anima-Image2Image-Start.json")
 
     stale_set = {f"workflows/{fn}" for fn in bundle["remove_filenames"]}
     merged_favs: list[str] = []
@@ -747,3 +828,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
