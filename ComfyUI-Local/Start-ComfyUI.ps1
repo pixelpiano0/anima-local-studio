@@ -1,4 +1,4 @@
-param([switch]$NoBrowser, [switch]$EcoMode, [switch]$NormalMode)
+﻿param([switch]$NoBrowser, [switch]$EcoMode, [switch]$NormalMode)
 
 $ErrorActionPreference = 'Stop'
 $address = 'http://127.0.0.1:8188'

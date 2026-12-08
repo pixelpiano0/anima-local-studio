@@ -1,0 +1,20 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.ps1]
+# Windows PowerShell 5.1 requires UTF-8 with BOM (EF BB BF) to parse CJK string literals properly;
+# without BOM it falls back to ANSI/CP936 and misinterprets UTF-8 bytes (e.g. 0x93/0x94) as closing quotes.
+charset = utf-8-bom
+end_of_line = crlf
+
+[*.{bat,cmd}]
+charset = utf-8
+end_of_line = crlf
+
+[*.md]
+trim_trailing_whitespace = false
